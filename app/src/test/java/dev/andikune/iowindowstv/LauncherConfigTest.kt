@@ -21,6 +21,15 @@ class LauncherConfigTest {
     }
 
     @Test
+    fun movingPinnedAppsChangesOnlyTheirOrder() {
+        val original = linkedSetOf("a", "b", "c")
+        val moved = LauncherState.movePinned(original, "b", -1)
+        assertEquals(listOf("b", "a", "c"), moved.toList())
+        assertEquals(listOf("a", "b", "c"), original.toList())
+        assertEquals(original.toList(), LauncherState.movePinned(original, "a", -1).toList())
+    }
+
+    @Test
     fun searchIsCaseInsensitiveAndIgnoresBlankQuery() {
         val labels = listOf("Netflix", "YouTube", "Prime Video")
         assertEquals(listOf("Netflix"), LauncherState.filterLabels(labels, "NET"))
