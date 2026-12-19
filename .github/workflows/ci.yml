@@ -10,10 +10,7 @@ on:
 permissions:
   contents: read
 
-# Validasi terpisah berjalan paralel; jangan membatalkan run lain saat ada push.
-concurrency:
-  group: iowindows-tv-ci-${{ github.ref }}
-  cancel-in-progress: false
+# Semua job validasi berjalan paralel; setiap push memiliki run CI sendiri.
 
 jobs:
   unit-test:
