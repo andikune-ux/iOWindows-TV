@@ -374,7 +374,7 @@ class MainActivity : Activity() {
 
     private fun renderHome() {
         appGrid.removeAllViews()
-        val favorites = apps.filter { pinned.contains(it.pkg) }
+        val favorites = pinned.mapNotNull { pkg -> apps.firstOrNull { it.pkg == pkg } }
         val shown = (if (favorites.isEmpty()) apps else favorites).take(12)
         shown.forEach { appGrid.addView(appTile(it, 148)) }
         if (shown.isEmpty()) appGrid.addView(TextView(this).apply {
@@ -390,7 +390,7 @@ class MainActivity : Activity() {
         if (query.isBlank()) {
             startContent.addView(section("Disematkan"))
             val favGrid = GridLayout(this).apply { columnCount = 5 }
-            val favorites = found.filter { pinned.contains(it.pkg) }
+            val favorites = pinned.mapNotNull { pkg -> found.firstOrNull { it.pkg == pkg } }
             if (favorites.isEmpty()) favGrid.addView(TextView(this).apply {
                 text = "Tekan lama aplikasi untuk menyematkannya."; textSize = 12f
                 setTextColor(0xFFB8C5D8.toInt()); setPadding(dp(8), dp(12), 0, dp(12))
@@ -399,7 +399,7 @@ class MainActivity : Activity() {
             startContent.addView(favGrid)
             startContent.addView(section("Direkomendasikan"))
             val recentGrid = GridLayout(this).apply { columnCount = 5 }
-            val recentApps = apps.filter { recent.contains(it.pkg) }.take(5)
+            val recentApps = recent.toList().asReversed().mapNotNull { pkg -> apps.firstOrNull { it.pkg == pkg } }.take(5)
             recentApps.forEach { recentGrid.addView(appTile(it, 116)) }
             if (recentApps.isEmpty()) startContent.addView(TextView(this).apply {
                 text = "Aplikasi yang baru dibuka muncul di sini."; textSize = 11f
