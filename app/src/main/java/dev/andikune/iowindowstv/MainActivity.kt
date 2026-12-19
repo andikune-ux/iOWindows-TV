@@ -119,11 +119,13 @@ class MainActivity : Activity() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        handler.removeCallbacks(notificationRefreshTask)
+        activePanel = 0
         val metrics = resources.displayMetrics
         uiScale = LauncherState.responsiveScale(metrics.widthPixels / metrics.density, metrics.heightPixels / metrics.density)
         buildHome()
         loadApps()
-        root.post { resizePanelsForDisplay(); applyCustomWallpaper(); appGrid.getChildAt(0)?.requestFocus() ?: root.requestFocus() }
+        root.post { appGrid.getChildAt(0)?.requestFocus() ?: root.requestFocus() }
     }
 
     override fun onResume() {
