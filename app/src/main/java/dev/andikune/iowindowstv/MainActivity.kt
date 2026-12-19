@@ -257,7 +257,17 @@ class MainActivity : Activity() {
             textSize = 13f; setTextColor(0xFFDCE7F5.toInt()); setPadding(0, dp(6), 0, dp(8))
         })
         notificationPanel.addView(buildCalendar())
-        notificationPanel.addView(panelTitle("Notifikasi"))
+        val notificationHeader = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        notificationHeader.addView(panelTitle("Notifikasi"), LinearLayout.LayoutParams(0, -2, 1f))
+        notificationHeader.addView(taskButton("×", "Bersihkan riwayat notifikasi") {
+            getSharedPreferences("launcher_notifications", MODE_PRIVATE).edit()
+                .putString("items", "[]").apply()
+            refreshNotifications()
+        }, LinearLayout.LayoutParams(dp(42), dp(38)))
+        notificationPanel.addView(notificationHeader)
         notificationList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         notificationPanel.addView(notificationList, LinearLayout.LayoutParams(-1, 0, 1f))
         notificationPanel.addView(taskButton("Aktifkan akses notifikasi", "Buka akses notifikasi") {
@@ -548,7 +558,10 @@ class MainActivity : Activity() {
         val raw = getSharedPreferences("launcher_notifications", MODE_PRIVATE).getString("items", "[]") ?: "[]"
         val items = try {
             val array = JSONArray(raw)
-            (0 until array.length()).map { array.optString(it) }.filter { it.isNotBlank() }
+            (0 until array.length()).mapNotNull { index ->
+                val item = array.optJSONObject(index)
+                (item?.optString("display") ?: array.optString(index)).takeIf { it.isNotBlank() }
+            }
         } catch (_: Exception) { emptyList() }
         if (items.isEmpty()) notificationList.addView(TextView(this).apply {
             text = "Belum ada notifikasi. Aktifkan akses notifikasi untuk menampilkannya."
