@@ -53,6 +53,14 @@ class MainActivity : Activity() {
         intArrayOf(0xFF56321F.toInt(), 0xFF171717.toInt(), 0xFF34302A.toInt())
     )
     private val wallpaperLabels = arrayOf("Biru Windows", "Hijau gelap", "Ungu malam", "Amber")
+    private val notificationRefreshTask = object : Runnable {
+        override fun run() {
+            if (activePanel == 3) {
+                refreshNotifications()
+                handler.postDelayed(this, 3_000L)
+            }
+        }
+    }
     private val clockTask = object : Runnable {
         override fun run() {
             if (::clock.isInitialized) clock.text = SimpleDateFormat("HH:mm\ndd MMM", Locale.getDefault()).format(Date())
@@ -91,6 +99,7 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         handler.removeCallbacks(clockTask)
+        handler.removeCallbacks(notificationRefreshTask)
         super.onDestroy()
     }
 
@@ -485,27 +494,17 @@ class MainActivity : Activity() {
                 row.addView(check)
                 val index = ordered.indexOf(app.pkg)
                 val up = taskButton("↑", "Naikkan urutan") {
-                    val values = ordered.toMutableList()
-                    val from = values.indexOf(app.pkg)
-                    if (from > 0) {
-                        val item = values.removeAt(from)
-                        values.add(from - 1, item)
-                        ordered.clear(); ordered.addAll(values)
-                        renderRows()
-                    }
+                    val moved = LauncherState.movePinned(ordered, app.pkg, -1)
+                    ordered.clear(); ordered.addAll(moved)
+                    renderRows()
                 }
                 up.textSize = 17f
                 up.isEnabled = index > 0
                 row.addView(up, LinearLayout.LayoutParams(dp(42), dp(40)).apply { leftMargin = dp(3) })
                 val down = taskButton("↓", "Turunkan urutan") {
-                    val values = ordered.toMutableList()
-                    val from = values.indexOf(app.pkg)
-                    if (from >= 0 && from < values.lastIndex) {
-                        val item = values.removeAt(from)
-                        values.add(from + 1, item)
-                        ordered.clear(); ordered.addAll(values)
-                        renderRows()
-                    }
+                    val moved = LauncherState.movePinned(ordered, app.pkg, 1)
+                    ordered.clear(); ordered.addAll(moved)
+                    renderRows()
                 }
                 down.textSize = 17f
                 down.isEnabled = index >= 0 && index < ordered.size - 1
@@ -567,8 +566,13 @@ class MainActivity : Activity() {
         when (activePanel) {
             1 -> { search.setText(""); renderStart(""); search.requestFocus() }
             2 -> quickPanel.getChildAt(1)?.requestFocus()
-            3 -> { refreshNotifications(); notificationPanel.getChildAt(0)?.requestFocus() }
-            else -> root.requestFocus()
+            3 -> {
+                refreshNotifications()
+                handler.removeCallbacks(notificationRefreshTask)
+                handler.postDelayed(notificationRefreshTask, 3_000L)
+                notificationPanel.getChildAt(0)?.requestFocus()
+            }
+            else -> handler.removeCallbacks(notificationRefreshTask).also { root.requestFocus() }
         }
     }
 
@@ -600,6 +604,7 @@ class MainActivity : Activity() {
 
     private fun closePanels() {
         activePanel = 0
+        handler.removeCallbacks(notificationRefreshTask)
         if (::startPanel.isInitialized) startPanel.visibility = View.GONE
         if (::quickPanel.isInitialized) quickPanel.visibility = View.GONE
         if (::notificationPanel.isInitialized) notificationPanel.visibility = View.GONE
