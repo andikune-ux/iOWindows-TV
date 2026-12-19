@@ -1,0 +1,89 @@
+name: iOWindows TV CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iowindows-tv-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit-test:
+    name: Unit Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - run: gradle testDebugUnitTest
+
+  build-apk:
+    name: Build APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - run: gradle assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iOWindows-TV-debug
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  lint:
+    name: Android Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - run: gradle lintDebug
+
+  summary:
+    name: Ringkasan Validasi
+    if: always()
+    needs: [unit-test, build-apk, lint]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Tampilkan status
+        env:
+          TEST: ${{ needs.unit-test.result }}
+          BUILD: ${{ needs.build-apk.result }}
+          LINT: ${{ needs.lint.result }}
+        run: |
+          {
+            echo "## Hasil Validasi iOWindows TV"
+            echo "- Unit Test: $TEST"
+            echo "- Build APK: $BUILD"
+            echo "- Android Lint: $LINT"
+          } >> "$GITHUB_STEP_SUMMARY"
+          test "$TEST" = success
+          test "$BUILD" = success
+          test "$LINT" = success
