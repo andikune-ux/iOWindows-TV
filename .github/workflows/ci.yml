@@ -151,6 +151,8 @@ jobs:
           } >> "$GITHUB_ENV"
       - name: Build signed release
         if: steps.signing.outputs.available == 'true'
+        env:
+          ANDROID_VERSION_CODE: ${{ github.run_number }}
         run: gradle --no-daemon :app:assembleRelease
       - name: Verifikasi tanda tangan APK
         if: steps.signing.outputs.available == 'true'
