@@ -118,6 +118,7 @@ class MainActivity : Activity() {
         buildQuickPanel()
         buildNotificationPanel()
         setContentView(root)
+        root.post { resizePanelsForDisplay() }
         root.requestFocus()
     }
 
@@ -144,6 +145,28 @@ class MainActivity : Activity() {
         root.addView(bar, FrameLayout.LayoutParams(-1, dp(64), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
             leftMargin = dp(120); rightMargin = dp(120); bottomMargin = dp(14)
         })
+    }
+
+    private fun resizePanelsForDisplay() {
+        val widthDp = (resources.displayMetrics.widthPixels / resources.displayMetrics.density).toInt()
+        val heightDp = (resources.displayMetrics.heightPixels / resources.displayMetrics.density).toInt()
+        val horizontalMargin = 24
+        val verticalMargin = 96
+        startPanel.layoutParams = (startPanel.layoutParams as FrameLayout.LayoutParams).apply {
+            width = dp(minOf(700, (widthDp - horizontalMargin * 2).coerceAtLeast(280)))
+            height = dp(minOf(570, (heightDp - verticalMargin).coerceAtLeast(300)))
+        }
+        quickPanel.layoutParams = (quickPanel.layoutParams as FrameLayout.LayoutParams).apply {
+            width = dp(minOf(360, (widthDp - horizontalMargin * 2).coerceAtLeast(260)))
+            bottomMargin = dp(88)
+            rightMargin = dp(minOf(90, horizontalMargin))
+        }
+        notificationPanel.layoutParams = (notificationPanel.layoutParams as FrameLayout.LayoutParams).apply {
+            width = dp(minOf(390, (widthDp - horizontalMargin * 2).coerceAtLeast(280)))
+            height = dp(minOf(570, (heightDp - verticalMargin).coerceAtLeast(300)))
+            bottomMargin = dp(88)
+            rightMargin = dp(minOf(90, horizontalMargin))
+        }
     }
 
     private fun buildStartPanel() {
@@ -272,11 +295,16 @@ class MainActivity : Activity() {
         val pm = packageManager
         val tv = Intent(Intent.ACTION_MAIN).addCategory("android.intent.category.LEANBACK_LAUNCHER")
         val tvResults = pm.queryIntentActivities(tv, PackageManager.MATCH_ALL)
-        val results = if (tvResults.isNotEmpty()) tvResults else pm.queryIntentActivities(
+        val launcherResults = pm.queryIntentActivities(
             Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_ALL
         )
+        // Combine TV-optimized and ordinary launcher activities so hybrid TV boxes
+        // do not hide apps merely because at least one Leanback app is installed.
+        val results = (tvResults + launcherResults).distinctBy {
+            it.activityInfo.packageName
+        }
         apps.clear()
-        results.distinctBy { it.activityInfo.packageName }.forEach { result ->
+        results.forEach { result ->
             val info = result.activityInfo
             if (info.packageName != packageName) apps.add(AppEntry(info.loadLabel(pm).toString(), info.packageName, info.loadIcon(pm)))
         }
