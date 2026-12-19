@@ -1,10 +1,12 @@
 package dev.andikune.iowindowstv
 
 import android.app.Activity
+import android.app.role.RoleManager
 import android.app.AlertDialog
 import android.content.Intent
 import android.content.ComponentName
 import android.content.SharedPreferences
+import android.content.res.Configuration
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.graphics.Color
@@ -12,6 +14,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -112,6 +115,15 @@ class MainActivity : Activity() {
         loadApps()
         root.post { appGrid.getChildAt(0)?.requestFocus() ?: root.requestFocus() }
         clockTask.run()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val metrics = resources.displayMetrics
+        uiScale = LauncherState.responsiveScale(metrics.widthPixels / metrics.density, metrics.heightPixels / metrics.density)
+        buildHome()
+        loadApps()
+        root.post { resizePanelsForDisplay(); applyCustomWallpaper(); appGrid.getChildAt(0)?.requestFocus() ?: root.requestFocus() }
     }
 
     override fun onResume() {
@@ -487,7 +499,7 @@ class MainActivity : Activity() {
                 when (which) {
                     0 -> showWallpapers()
                     1 -> showFavorites()
-                    2 -> openSystemAction("android.settings.HOME_SETTINGS")
+                    2 -> openDefaultLauncherSettings()
                     3 -> openSettings()
                     4 -> openSystemAction(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
                 }
@@ -531,7 +543,7 @@ class MainActivity : Activity() {
         val uri = data?.data ?: return
         try {
             val flags = data.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION
-            contentResolver.takePersistableUriPermission(uri, flags)
+            if (flags != 0) runCatching { contentResolver.takePersistableUriPermission(uri, flags) }
             customWallpaperUri = uri
             prefs.edit().putString("custom_wallpaper_uri", uri.toString()).apply()
             applyCustomWallpaper()
@@ -720,6 +732,24 @@ class MainActivity : Activity() {
             }
         } else Toast.makeText(this, "Aplikasi tidak dapat dibuka", Toast.LENGTH_SHORT).show()
         closePanels()
+    }
+
+    private fun openDefaultLauncherSettings() {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val roleManager = getSystemService(RoleManager::class.java)
+                if (roleManager?.isRoleAvailable(RoleManager.ROLE_HOME) == true &&
+                    !roleManager.isRoleHeld(RoleManager.ROLE_HOME)
+                ) {
+                    startActivity(roleManager.createRequestRoleIntent(RoleManager.ROLE_HOME))
+                    closePanels()
+                    return
+                }
+            }
+            openSystemAction(Settings.ACTION_HOME_SETTINGS)
+        } catch (_: Exception) {
+            openSystemAction(Settings.ACTION_HOME_SETTINGS)
+        }
     }
 
     private fun openSystemAction(action: String) {
