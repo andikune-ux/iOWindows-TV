@@ -1,6 +1,12 @@
 package dev.andikune.iowindowstv
 
 internal object LauncherState {
+    fun responsiveScale(widthDp: Float, heightDp: Float): Float {
+        require(widthDp > 0f && heightDp > 0f)
+        val raw = minOf(widthDp / 960f, heightDp / 540f)
+        return raw.coerceIn(0.8f, 1.25f)
+    }
+
     fun togglePinned(current: Set<String>, packageName: String): Set<String> {
         require(packageName.isNotBlank())
         return LinkedHashSet(current).apply {
