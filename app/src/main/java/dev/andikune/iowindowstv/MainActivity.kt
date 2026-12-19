@@ -84,11 +84,23 @@ class MainActivity : Activity() {
             // Migrate existing favorites while preserving the best order available.
             pinned.addAll(prefs.getStringSet("pinned", emptySet()) ?: emptySet())
         }
-        recent.addAll(prefs.getStringSet("recent", emptySet()) ?: emptySet())
+        val savedRecentOrder = prefs.getString("recent_order", null)
+        if (!savedRecentOrder.isNullOrBlank()) {
+            try {
+                val array = JSONArray(savedRecentOrder)
+                for (i in 0 until array.length()) array.optString(i).takeIf { it.isNotBlank() }?.let { recent.add(it) }
+            } catch (_: Exception) {
+                recent.addAll(prefs.getStringSet("recent", emptySet()) ?: emptySet())
+            }
+        } else {
+            // Migrate recent apps saved by older versions.
+            recent.addAll(prefs.getStringSet("recent", emptySet()) ?: emptySet())
+        }
         wallpaper = prefs.getInt("wallpaper", 0).coerceIn(0, wallpaperColors.lastIndex)
         hideBars()
         buildHome()
         loadApps()
+        root.post { appGrid.getChildAt(0)?.requestFocus() ?: root.requestFocus() }
         clockTask.run()
     }
 
@@ -351,7 +363,7 @@ class MainActivity : Activity() {
     private fun renderTaskbarApps() {
         if (!::taskbarApps.isInitialized) return
         taskbarApps.removeAllViews()
-        recent.toList().takeLast(3).mapNotNull { pkg -> apps.firstOrNull { it.pkg == pkg } }.forEach { app ->
+        recent.toList().asReversed().take(3).mapNotNull { pkg -> apps.firstOrNull { it.pkg == pkg } }.forEach { app ->
             val icon = ImageView(this).apply {
                 setImageDrawable(app.icon)
                 scaleType = ImageView.ScaleType.FIT_CENTER
@@ -577,8 +589,11 @@ class MainActivity : Activity() {
     private fun saveState() {
         val orderedPins = JSONArray()
         pinned.forEach { orderedPins.put(it) }
+        val orderedRecent = JSONArray()
+        recent.forEach { orderedRecent.put(it) }
         prefs.edit()
             .putString("pinned_order", orderedPins.toString())
+            .putString("recent_order", orderedRecent.toString())
             .putStringSet("pinned", HashSet(pinned))
             .putStringSet("recent", HashSet(recent))
             .apply()
