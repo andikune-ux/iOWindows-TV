@@ -402,8 +402,9 @@ class MainActivity : Activity() {
                 when (which) {
                     0 -> showWallpapers()
                     1 -> showFavorites()
-                    2 -> openSettings()
-                    3 -> openSystemAction(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+                    2 -> openSystemAction("android.settings.HOME_SETTINGS")
+                    3 -> openSettings()
+                    4 -> openSystemAction(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
                 }
             }.show()
     }
