@@ -472,8 +472,21 @@ class MainActivity : Activity() {
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val scroll = ScrollView(this).apply { addView(list) }
 
+        val orderButtons = linkedMapOf<String, Pair<TextView, TextView>>()
+
+        fun refreshOrderButtons() {
+            orderButtons.forEach { (packageName, buttons) ->
+                val index = ordered.indexOf(packageName)
+                buttons.first.isEnabled = index > 0
+                buttons.second.isEnabled = index >= 0 && index < ordered.size - 1
+                buttons.first.alpha = if (buttons.first.isEnabled) 1f else 0.35f
+                buttons.second.alpha = if (buttons.second.isEnabled) 1f else 0.35f
+            }
+        }
+
         fun renderRows() {
             list.removeAllViews()
+            orderButtons.clear()
             apps.forEach { app ->
                 val row = LinearLayout(this).apply {
                     orientation = LinearLayout.HORIZONTAL
@@ -484,33 +497,32 @@ class MainActivity : Activity() {
                     text = app.label
                     textSize = 13f
                     setTextColor(Color.WHITE)
-                    isChecked = ordered.contains(app.pkg)
                     layoutParams = LinearLayout.LayoutParams(0, dp(46), 1f)
                     setOnCheckedChangeListener { _, checked ->
                         if (checked) ordered.add(app.pkg) else ordered.remove(app.pkg)
-                        renderRows()
+                        refreshOrderButtons()
                     }
+                    isChecked = ordered.contains(app.pkg)
                 }
                 row.addView(check)
-                val index = ordered.indexOf(app.pkg)
                 val up = taskButton("↑", "Naikkan urutan") {
                     val moved = LauncherState.movePinned(ordered, app.pkg, -1)
                     ordered.clear(); ordered.addAll(moved)
-                    renderRows()
+                    refreshOrderButtons()
                 }
                 up.textSize = 17f
-                up.isEnabled = index > 0
-                row.addView(up, LinearLayout.LayoutParams(dp(42), dp(40)).apply { leftMargin = dp(3) })
                 val down = taskButton("↓", "Turunkan urutan") {
                     val moved = LauncherState.movePinned(ordered, app.pkg, 1)
                     ordered.clear(); ordered.addAll(moved)
-                    renderRows()
+                    refreshOrderButtons()
                 }
                 down.textSize = 17f
-                down.isEnabled = index >= 0 && index < ordered.size - 1
+                orderButtons[app.pkg] = up to down
+                row.addView(up, LinearLayout.LayoutParams(dp(42), dp(40)).apply { leftMargin = dp(3) })
                 row.addView(down, LinearLayout.LayoutParams(dp(42), dp(40)).apply { leftMargin = dp(3) })
                 list.addView(row)
             }
+            refreshOrderButtons()
         }
         renderRows()
         AlertDialog.Builder(this).setTitle("Aplikasi favorit · atur urutan")
