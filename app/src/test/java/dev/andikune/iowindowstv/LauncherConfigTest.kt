@@ -7,6 +7,14 @@ import org.junit.Test
 
 class LauncherConfigTest {
     @Test
+    fun responsiveScaleStaysWithinReadableBounds() {
+        assertEquals(1f, LauncherState.responsiveScale(960f, 540f), 0.001f)
+        assertEquals(1.25f, LauncherState.responsiveScale(1920f, 1080f), 0.001f)
+        assertEquals(0.8f, LauncherState.responsiveScale(640f, 360f), 0.001f)
+        assertEquals(0.8f, LauncherState.responsiveScale(720f, 480f), 0.001f)
+    }
+
+    @Test
     fun pinningAnAppAddsItWithoutChangingTheOriginalSet() {
         val original = linkedSetOf("tv.netflix")
         val updated = LauncherState.togglePinned(original, "tv.youtube")
