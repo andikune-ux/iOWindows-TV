@@ -215,7 +215,7 @@ class MainActivity : Activity() {
         notificationPanel.addView(notificationList, LinearLayout.LayoutParams(-1, 0, 1f))
         notificationPanel.addView(taskButton("Aktifkan akses notifikasi", "Buka akses notifikasi") {
             openSystemAction(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
-        }.apply { textSize = 12f; setTextColor(Color.WHITE }, LinearLayout.LayoutParams(-1, dp(42)))
+        }.apply { textSize = 12f; setTextColor(Color.WHITE) }, LinearLayout.LayoutParams(-1, dp(42)))
         root.addView(notificationPanel, FrameLayout.LayoutParams(dp(390), dp(570), Gravity.BOTTOM or Gravity.END).apply {
             rightMargin = dp(90); bottomMargin = dp(88)
         })
