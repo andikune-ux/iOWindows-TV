@@ -63,7 +63,18 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = getSharedPreferences("launcher_settings", MODE_PRIVATE)
-        pinned.addAll(prefs.getStringSet("pinned", emptySet()) ?: emptySet())
+        val savedOrder = prefs.getString("pinned_order", null)
+        if (!savedOrder.isNullOrBlank()) {
+            try {
+                val array = JSONArray(savedOrder)
+                for (i in 0 until array.length()) array.optString(i).takeIf { it.isNotBlank() }?.let { pinned.add(it) }
+            } catch (_: Exception) {
+                pinned.addAll(prefs.getStringSet("pinned", emptySet()) ?: emptySet())
+            }
+        } else {
+            // Migrate existing favorites while preserving the best order available.
+            pinned.addAll(prefs.getStringSet("pinned", emptySet()) ?: emptySet())
+        }
         recent.addAll(prefs.getStringSet("recent", emptySet()) ?: emptySet())
         wallpaper = prefs.getInt("wallpaper", 0).coerceIn(0, wallpaperColors.lastIndex)
         hideBars()
@@ -448,11 +459,67 @@ class MainActivity : Activity() {
 
     private fun showFavorites() {
         if (apps.isEmpty()) return
-        val checked = BooleanArray(apps.size) { pinned.contains(apps[it].pkg) }
-        AlertDialog.Builder(this).setTitle("Aplikasi favorit")
-            .setMultiChoiceItems(apps.map { it.label }.toTypedArray(), checked) { _, i, yes ->
-                if (yes) pinned.add(apps[i].pkg) else pinned.remove(apps[i].pkg)
-            }.setPositiveButton("Simpan") { _, _ -> saveState(); renderHome(); renderStart(search.text.toString()) }
+        val ordered = LinkedHashSet(pinned)
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val scroll = ScrollView(this).apply { addView(list) }
+
+        fun renderRows() {
+            list.removeAllViews()
+            apps.forEach { app ->
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(4), dp(3), dp(4), dp(3))
+                }
+                val check = CheckBox(this).apply {
+                    text = app.label
+                    textSize = 13f
+                    setTextColor(Color.WHITE)
+                    isChecked = ordered.contains(app.pkg)
+                    layoutParams = LinearLayout.LayoutParams(0, dp(46), 1f)
+                    setOnCheckedChangeListener { _, checked ->
+                        if (checked) ordered.add(app.pkg) else ordered.remove(app.pkg)
+                        renderRows()
+                    }
+                }
+                row.addView(check)
+                val index = ordered.indexOf(app.pkg)
+                val up = taskButton("↑", "Naikkan urutan") {
+                    val values = ordered.toMutableList()
+                    val from = values.indexOf(app.pkg)
+                    if (from > 0) {
+                        val item = values.removeAt(from)
+                        values.add(from - 1, item)
+                        ordered.clear(); ordered.addAll(values)
+                        renderRows()
+                    }
+                }
+                up.textSize = 17f
+                up.isEnabled = index > 0
+                row.addView(up, LinearLayout.LayoutParams(dp(42), dp(40)).apply { leftMargin = dp(3) })
+                val down = taskButton("↓", "Turunkan urutan") {
+                    val values = ordered.toMutableList()
+                    val from = values.indexOf(app.pkg)
+                    if (from >= 0 && from < values.lastIndex) {
+                        val item = values.removeAt(from)
+                        values.add(from + 1, item)
+                        ordered.clear(); ordered.addAll(values)
+                        renderRows()
+                    }
+                }
+                down.textSize = 17f
+                down.isEnabled = index >= 0 && index < ordered.size - 1
+                row.addView(down, LinearLayout.LayoutParams(dp(42), dp(40)).apply { leftMargin = dp(3) })
+                list.addView(row)
+            }
+        }
+        renderRows()
+        AlertDialog.Builder(this).setTitle("Aplikasi favorit · atur urutan")
+            .setView(scroll)
+            .setPositiveButton("Simpan") { _, _ ->
+                pinned.clear(); pinned.addAll(ordered)
+                saveState(); renderHome(); renderStart(search.text.toString())
+            }
             .setNegativeButton("Batal", null).show()
     }
 
@@ -483,7 +550,13 @@ class MainActivity : Activity() {
     }
 
     private fun saveState() {
-        prefs.edit().putStringSet("pinned", HashSet(pinned)).putStringSet("recent", HashSet(recent)).apply()
+        val orderedPins = JSONArray()
+        pinned.forEach { orderedPins.put(it) }
+        prefs.edit()
+            .putString("pinned_order", orderedPins.toString())
+            .putStringSet("pinned", HashSet(pinned))
+            .putStringSet("recent", HashSet(recent))
+            .apply()
     }
 
     private fun togglePanel(which: Int) {
