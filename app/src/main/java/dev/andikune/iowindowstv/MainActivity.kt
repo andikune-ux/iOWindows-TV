@@ -6,8 +6,10 @@ import android.content.Intent
 import android.content.ComponentName
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
@@ -46,6 +48,9 @@ class MainActivity : Activity() {
     private val recent = linkedSetOf<String>()
     private var activePanel = 0 // 0 closed, 1 Start, 2 Quick Settings, 3 Notification Center
     private var wallpaper = 0
+    private var uiScale = 1f
+    private var customWallpaperUri: Uri? = null
+    private val wallpaperPickerRequest = 4102
     private data class AppEntry(val label: String, val pkg: String, val icon: android.graphics.drawable.Drawable, val component: ComponentName)
     private val wallpaperColors = arrayOf(
         intArrayOf(0xFF183E63.toInt(), 0xFF10131D.toInt(), 0xFF20243D.toInt()),
@@ -72,6 +77,11 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = getSharedPreferences("launcher_settings", MODE_PRIVATE)
+        val metrics = resources.displayMetrics
+        val screenWidthDp = metrics.widthPixels / metrics.density
+        val screenHeightDp = metrics.heightPixels / metrics.density
+        uiScale = LauncherState.responsiveScale(screenWidthDp, screenHeightDp)
+        customWallpaperUri = prefs.getString("custom_wallpaper_uri", null)?.let { runCatching { Uri.parse(it) }.getOrNull() }
         val savedOrder = prefs.getString("pinned_order", null)
         if (!savedOrder.isNullOrBlank()) {
             try {
@@ -143,7 +153,7 @@ class MainActivity : Activity() {
         content.addView(TextView(this).apply {
             text = "Aplikasi favorit"; textSize = 19f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
         })
-        appGrid = GridLayout(this).apply { columnCount = 6; setPadding(0, dp(14), 0, 0) }
+        appGrid = GridLayout(this).apply { columnCount = homeGridColumnCount(); setPadding(0, dp(14), 0, 0) }
         content.addView(appGrid, LinearLayout.LayoutParams(-1, 0, 1f))
         root.addView(content, FrameLayout.LayoutParams(-1, -1))
         buildTaskbar()
@@ -151,7 +161,10 @@ class MainActivity : Activity() {
         buildQuickPanel()
         buildNotificationPanel()
         setContentView(root)
-        root.post { resizePanelsForDisplay() }
+        root.post {
+            resizePanelsForDisplay()
+            applyCustomWallpaper()
+        }
         root.requestFocus()
     }
 
@@ -385,6 +398,7 @@ class MainActivity : Activity() {
     }
 
     private fun renderHome() {
+        appGrid.columnCount = homeGridColumnCount()
         appGrid.removeAllViews()
         val favorites = pinned.mapNotNull { pkg -> apps.firstOrNull { it.pkg == pkg } }
         val shown = (if (favorites.isEmpty()) apps else favorites).take(12)
@@ -481,12 +495,75 @@ class MainActivity : Activity() {
     }
 
     private fun showWallpapers() {
+        val options = wallpaperLabels + "Pilih gambar dari perangkat"
         AlertDialog.Builder(this).setTitle("Wallpaper")
-            .setSingleChoiceItems(wallpaperLabels, wallpaper) { dialog, which ->
-                wallpaper = which; prefs.edit().putInt("wallpaper", which).apply()
-                root.background = GradientDrawable(GradientDrawable.Orientation.TL_BR, wallpaperColors[which])
-                dialog.dismiss()
+            .setItems(options) { dialog, which ->
+                if (which == wallpaperLabels.size) {
+                    dialog.dismiss()
+                    openWallpaperPicker()
+                } else {
+                    wallpaper = which
+                    customWallpaperUri = null
+                    prefs.edit().putInt("wallpaper", which).remove("custom_wallpaper_uri").apply()
+                    root.background = GradientDrawable(GradientDrawable.Orientation.TL_BR, wallpaperColors[which])
+                    dialog.dismiss()
+                }
             }.setNegativeButton("Batal", null).show()
+    }
+
+    private fun openWallpaperPicker() {
+        try {
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "image/*"
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+            }
+            startActivityForResult(intent, wallpaperPickerRequest)
+        } catch (_: Exception) {
+            Toast.makeText(this, "Pemilih gambar tidak tersedia", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    @Deprecated("Dipertahankan untuk kompatibilitas Android 6")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != wallpaperPickerRequest || resultCode != RESULT_OK) return
+        val uri = data?.data ?: return
+        try {
+            val flags = data.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION
+            contentResolver.takePersistableUriPermission(uri, flags)
+            customWallpaperUri = uri
+            prefs.edit().putString("custom_wallpaper_uri", uri.toString()).apply()
+            applyCustomWallpaper()
+        } catch (_: Exception) {
+            Toast.makeText(this, "Gambar wallpaper tidak dapat dibuka", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun applyCustomWallpaper() {
+        val uri = customWallpaperUri ?: return
+        try {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return
+            val options = BitmapFactory.Options()
+            var sample = 1
+            while (bounds.outWidth / sample > 1920 || bounds.outHeight / sample > 1080) sample *= 2
+            options.inSampleSize = sample
+            val bitmap = contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) } ?: return
+            root.background = BitmapDrawable(resources, bitmap).apply { gravity = Gravity.FILL }
+        } catch (_: Exception) {
+            customWallpaperUri = null
+            prefs.edit().remove("custom_wallpaper_uri").apply()
+            Toast.makeText(this, "Wallpaper kustom tidak dapat dimuat", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun homeGridColumnCount(): Int {
+        val metrics = resources.displayMetrics
+        val widthDp = metrics.widthPixels / metrics.density
+        val usableWidth = widthDp - (108f * uiScale)
+        return (usableWidth / (148f * uiScale)).toInt().coerceIn(3, 10)
     }
 
     private fun showFavorites() {
@@ -678,5 +755,5 @@ class MainActivity : Activity() {
     private fun rounded(color: Int, radius: Int) = GradientDrawable().apply {
         setColor(color); cornerRadius = dp(radius).toFloat()
     }
-    private fun dp(value: Int): Int = (value * resources.displayMetrics.density + 0.5f).toInt()
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density * uiScale + 0.5f).toInt()
 }
