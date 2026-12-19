@@ -36,6 +36,12 @@ jobs:
             echo "::notice::Release belum dipublikasikan karena signing key permanen belum dikonfigurasi."
           fi
 
+      - name: Checkout commit yang lolos validasi
+        if: steps.artifact.outputs.available == 'true'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
       - name: Unduh APK release bertanda tangan
         if: steps.artifact.outputs.available == 'true'
         uses: actions/download-artifact@v4
@@ -45,12 +51,6 @@ jobs:
           run-id: ${{ github.event.workflow_run.id }}
           name: iowindows-tv-release-signed
           path: release-assets
-
-      - name: Checkout commit yang lolos validasi
-        if: steps.artifact.outputs.available == 'true'
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.workflow_run.head_sha }}
 
       - name: Buat GitHub Release
         if: steps.artifact.outputs.available == 'true'
