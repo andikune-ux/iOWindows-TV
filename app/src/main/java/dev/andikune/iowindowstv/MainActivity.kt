@@ -9,6 +9,7 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
@@ -216,6 +217,8 @@ class MainActivity : Activity() {
             setPadding(dp(22), dp(20), dp(22), dp(20))
             background = rounded(0xF21D2636.toInt(), 22)
             visibility = View.GONE
+            isFocusableInTouchMode = true
+            descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
             elevation = dp(18).toFloat()
         }
         quickPanel.addView(TextView(this).apply {
@@ -224,19 +227,12 @@ class MainActivity : Activity() {
             setTextColor(Color.WHITE)
             typeface = Typeface.DEFAULT_BOLD
         })
-        val info = listOf("Jaringan", "Bluetooth", "Tampilan", "Suara")
-        info.forEach { name ->
-            quickPanel.addView(TextView(this).apply {
-                text = name
-                textSize = 16f
-                setTextColor(Color.WHITE)
-                gravity = Gravity.CENTER_VERTICAL
-                background = rounded(0xFF303B50.toInt(), 12)
-                setPadding(dp(16), 0, dp(16), 0)
-            }, LinearLayout.LayoutParams(-1, dp(54)).apply { topMargin = dp(9) })
-        }
+        addSettingRow("Jaringan", Settings.ACTION_WIFI_SETTINGS)
+        addSettingRow("Bluetooth", Settings.ACTION_BLUETOOTH_SETTINGS)
+        addSettingRow("Tampilan", Settings.ACTION_DISPLAY_SETTINGS)
+        addSettingRow("Suara", Settings.ACTION_SOUND_SETTINGS)
         quickPanel.addView(TextView(this).apply {
-            text = "Panel visual awal. Kontrol sistem akan ditambahkan sesuai API perangkat."
+            text = "Pilih untuk membuka pengaturan sistem Android."
             textSize = 11f
             setTextColor(0xFFB8C5D8.toInt())
             setPadding(0, dp(14), 0, 0)
@@ -245,6 +241,36 @@ class MainActivity : Activity() {
             rightMargin = dp(90)
             bottomMargin = dp(88)
         })
+    }
+
+    private fun addSettingRow(label: String, action: String) {
+        val row = TextView(this).apply {
+            text = label
+            textSize = 16f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER_VERTICAL
+            background = rounded(0xFF303B50.toInt(), 12)
+            setPadding(dp(16), 0, dp(16), 0)
+            isFocusable = true
+            isClickable = true
+            setOnClickListener {
+                try {
+                    startActivity(Intent(action))
+                    closePanels()
+                } catch (_: Exception) {
+                    try {
+                        startActivity(Intent(Settings.ACTION_SETTINGS))
+                        closePanels()
+                    } catch (_: Exception) {
+                        Toast.makeText(this@MainActivity, "Pengaturan tidak tersedia", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+            setOnFocusChangeListener { view, focused ->
+                view.background = rounded(if (focused) 0xFF405875.toInt() else 0xFF303B50.toInt(), 12)
+            }
+        }
+        quickPanel.addView(row, LinearLayout.LayoutParams(-1, dp(54)).apply { topMargin = dp(9) })
     }
 
     @Suppress("DEPRECATION")
@@ -348,7 +374,7 @@ class MainActivity : Activity() {
         panelOpen = false
         startPanel.visibility = View.GONE
         quickPanel.visibility = View.VISIBLE
-        quickPanel.requestFocus()
+        quickPanel.getChildAt(1)?.requestFocus()
     }
 
     private fun closePanels() {
@@ -368,7 +394,7 @@ class MainActivity : Activity() {
 
     @Deprecated("Dipertahankan untuk kompatibilitas Android 6")
     override fun onBackPressed() {
-        if (panelOpen || quickOpen) closePanels() else super.onBackPressed()
+        if (panelOpen || quickOpen) closePanels() else root.requestFocus()
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
