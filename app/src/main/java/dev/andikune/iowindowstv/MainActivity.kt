@@ -480,7 +480,8 @@ class MainActivity : Activity() {
     private fun launchApp(pkg: String) {
         val intent = packageManager.getLaunchIntentForPackage(pkg)
         if (intent != null) {
-            recent.clear(); recent.addAll(LauncherState.appendRecent(recent, pkg))
+            val updatedRecent = LauncherState.appendRecent(recent, pkg)
+            recent.clear(); recent.addAll(updatedRecent)
             saveState(); renderTaskbarApps(); startActivity(intent)
         } else Toast.makeText(this, "Aplikasi tidak dapat dibuka", Toast.LENGTH_SHORT).show()
         closePanels()
