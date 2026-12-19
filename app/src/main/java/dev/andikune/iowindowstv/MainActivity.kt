@@ -37,6 +37,7 @@ class MainActivity : Activity() {
     private lateinit var notificationList: LinearLayout
     private lateinit var search: EditText
     private lateinit var clock: TextView
+    private lateinit var taskbarApps: LinearLayout
     private lateinit var prefs: SharedPreferences
     private val handler = Handler(Looper.getMainLooper())
     private val apps = mutableListOf<AppEntry>()
@@ -129,6 +130,8 @@ class MainActivity : Activity() {
         bar.addView(taskButton("▦", "Semua aplikasi") { togglePanel(1) }, LinearLayout.LayoutParams(dp(48), dp(46)).apply { leftMargin = dp(6) })
         bar.addView(taskButton("⚙", "Pengaturan launcher") { showLauncherSettings() }, LinearLayout.LayoutParams(dp(48), dp(46)).apply { leftMargin = dp(6) })
         bar.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        taskbarApps = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        bar.addView(taskbarApps, LinearLayout.LayoutParams(-2, -1))
         bar.addView(taskButton("◉", "Kalender dan notifikasi") { togglePanel(3) }, LinearLayout.LayoutParams(dp(48), dp(46)))
         bar.addView(taskButton("⌁", "Pengaturan cepat") { togglePanel(2) }, LinearLayout.LayoutParams(dp(48), dp(46)).apply { leftMargin = dp(6) })
         clock = TextView(this).apply {
@@ -281,6 +284,7 @@ class MainActivity : Activity() {
         val installed = apps.map { it.pkg }.toSet()
         pinned.retainAll(installed); recent.retainAll(installed); saveState()
         renderHome()
+        renderTaskbarApps()
         if (::startContent.isInitialized) renderStart(search.text?.toString().orEmpty())
         if (::notificationList.isInitialized) refreshNotifications()
     }
@@ -370,7 +374,7 @@ class MainActivity : Activity() {
 
     private fun showLauncherSettings() {
         AlertDialog.Builder(this).setTitle("Pengaturan iOWindows TV")
-            .setItems(arrayOf("Ganti wallpaper", "Kelola aplikasi favorit", "Pengaturan Android", "Akses notifikasi")) { _, which ->
+            .setItems(arrayOf("Ganti wallpaper", "Kelola aplikasi favorit", "Pilih launcher default", "Pengaturan Android", "Akses notifikasi")) { _, which ->
                 when (which) {
                     0 -> showWallpapers()
                     1 -> showFavorites()
@@ -453,7 +457,7 @@ class MainActivity : Activity() {
         val intent = packageManager.getLaunchIntentForPackage(pkg)
         if (intent != null) {
             recent.clear(); recent.addAll(LauncherState.appendRecent(recent, pkg))
-            saveState(); startActivity(intent)
+            saveState(); renderTaskbarApps(); startActivity(intent)
         } else Toast.makeText(this, "Aplikasi tidak dapat dibuka", Toast.LENGTH_SHORT).show()
         closePanels()
     }
