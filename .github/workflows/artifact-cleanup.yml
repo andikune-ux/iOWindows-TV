@@ -1,0 +1,58 @@
+name: Artifact Cleanup
+
+on:
+  # Setiap hari pukul 00.00 WIB (17.00 UTC), atau manual.
+  schedule:
+    - cron: '0 17 * * *'
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: iowindows-tv-artifact-cleanup
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    name: Simpan 3 artifact terbaru per jenis
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Hapus artifact lama secara otomatis
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/$GH_REPO/actions/artifacts?per_page=100" \
+            --jq '.artifacts[] | [.id, .name, .created_at, (.expired | tostring)] | @tsv' |
+          python3 -c '
+          import collections, os, subprocess, sys
+          repo = os.environ["GH_REPO"]
+          artifacts = []
+          for line in sys.stdin:
+              parts = line.rstrip().split("\t")
+              if len(parts) == 4:
+                  artifact_id, name, created_at, expired = parts
+                  artifacts.append((artifact_id, name, created_at, expired == "true"))
+          artifacts.sort(key=lambda row: (row[1], row[2]), reverse=True)
+          kept, deleted = collections.Counter(), collections.Counter()
+          for artifact_id, name, created_at, expired in artifacts:
+              if not expired and kept[name] < 3:
+                  kept[name] += 1
+                  print(f"KEEP   {name} | {artifact_id} | {created_at}")
+              else:
+                  subprocess.run(
+                      ["gh", "api", "--method", "DELETE",
+                       f"repos/{repo}/actions/artifacts/{artifact_id}"],
+                      check=True
+                  )
+                  deleted[name] += 1
+                  print(f"DELETE {name} | {artifact_id} | {created_at}")
+          print("\nRingkasan:")
+          for name in sorted(set(kept) | set(deleted)):
+              print(f"{name}: disimpan={kept[name]}, dihapus={deleted[name]}")
+          '
