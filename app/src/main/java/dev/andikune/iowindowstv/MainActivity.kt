@@ -604,7 +604,10 @@ class MainActivity : Activity() {
         fun renderRows() {
             list.removeAllViews()
             orderButtons.clear()
-            apps.forEach { app ->
+            val orderedApps = ordered.mapNotNull { packageName ->
+                apps.firstOrNull { it.pkg == packageName }
+            } + apps.filterNot { app -> ordered.contains(app.pkg) }
+            orderedApps.forEach { app ->
                 val row = LinearLayout(this).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
@@ -625,13 +628,13 @@ class MainActivity : Activity() {
                 val up = taskButton("↑", "Naikkan urutan") {
                     val moved = LauncherState.movePinned(ordered, app.pkg, -1)
                     ordered.clear(); ordered.addAll(moved)
-                    refreshOrderButtons()
+                    renderRows()
                 }
                 up.textSize = 17f
                 val down = taskButton("↓", "Turunkan urutan") {
                     val moved = LauncherState.movePinned(ordered, app.pkg, 1)
                     ordered.clear(); ordered.addAll(moved)
-                    refreshOrderButtons()
+                    renderRows()
                 }
                 down.textSize = 17f
                 orderButtons[app.pkg] = up to down
