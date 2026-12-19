@@ -289,6 +289,30 @@ class MainActivity : Activity() {
         if (::notificationList.isInitialized) refreshNotifications()
     }
 
+    private fun renderTaskbarApps() {
+        if (!::taskbarApps.isInitialized) return
+        taskbarApps.removeAllViews()
+        recent.toList().takeLast(3).mapNotNull { pkg -> apps.firstOrNull { it.pkg == pkg } }.forEach { app ->
+            val icon = ImageView(this).apply {
+                setImageDrawable(app.icon)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                contentDescription = app.label
+                isFocusable = true
+                isClickable = true
+                background = rounded(0xFF303B50.toInt(), 10)
+                setPadding(dp(6), dp(6), dp(6), dp(6))
+                setOnClickListener { launchApp(app.pkg) }
+                setOnFocusChangeListener { v, focused ->
+                    v.background = rounded(if (focused) 0xFF405875.toInt() else 0xFF303B50.toInt(), 10)
+                }
+            }
+            taskbarApps.addView(icon, LinearLayout.LayoutParams(dp(40), dp(40)).apply {
+                leftMargin = dp(3)
+                rightMargin = dp(3)
+            })
+        }
+    }
+
     private fun renderHome() {
         appGrid.removeAllViews()
         val favorites = apps.filter { pinned.contains(it.pkg) }
