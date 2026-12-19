@@ -3,6 +3,7 @@ package dev.andikune.iowindowstv
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
+import android.content.ComponentName
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -45,7 +46,7 @@ class MainActivity : Activity() {
     private val recent = linkedSetOf<String>()
     private var activePanel = 0 // 0 closed, 1 Start, 2 Quick Settings, 3 Notification Center
     private var wallpaper = 0
-    private data class AppEntry(val label: String, val pkg: String, val icon: android.graphics.drawable.Drawable)
+    private data class AppEntry(val label: String, val pkg: String, val icon: android.graphics.drawable.Drawable, val component: ComponentName)
     private val wallpaperColors = arrayOf(
         intArrayOf(0xFF183E63.toInt(), 0xFF10131D.toInt(), 0xFF20243D.toInt()),
         intArrayOf(0xFF123D43.toInt(), 0xFF101820.toInt(), 0xFF263B45.toInt()),
@@ -326,7 +327,7 @@ class MainActivity : Activity() {
         apps.clear()
         results.forEach { result ->
             val info = result.activityInfo
-            if (info.packageName != packageName) apps.add(AppEntry(info.loadLabel(pm).toString(), info.packageName, info.loadIcon(pm)))
+            if (info.packageName != packageName) apps.add(AppEntry(info.loadLabel(pm).toString(), info.packageName, info.loadIcon(pm), ComponentName(info.packageName, info.name)))
         }
         apps.sortBy { it.label.lowercase(Locale.getDefault()) }
         val installed = apps.map { it.pkg }.toSet()
@@ -596,11 +597,22 @@ class MainActivity : Activity() {
     }
 
     private fun launchApp(pkg: String) {
-        val intent = packageManager.getLaunchIntentForPackage(pkg)
+        val app = apps.firstOrNull { it.pkg == pkg }
+        val intent = packageManager.getLaunchIntentForPackage(pkg) ?: app?.let {
+            // TV-only apps may expose LEANBACK_LAUNCHER without a regular LAUNCHER intent.
+            Intent(Intent.ACTION_MAIN)
+                .addCategory("android.intent.category.LEANBACK_LAUNCHER")
+                .setComponent(it.component)
+        }
         if (intent != null) {
             val updatedRecent = LauncherState.appendRecent(recent, pkg)
             recent.clear(); recent.addAll(updatedRecent)
-            saveState(); renderTaskbarApps(); startActivity(intent)
+            saveState(); renderTaskbarApps()
+            try {
+                startActivity(intent)
+            } catch (_: Exception) {
+                Toast.makeText(this, "Aplikasi tidak dapat dibuka", Toast.LENGTH_SHORT).show()
+            }
         } else Toast.makeText(this, "Aplikasi tidak dapat dibuka", Toast.LENGTH_SHORT).show()
         closePanels()
     }
