@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">iOWindows TV</string>
+    <string name="start">Start</string>
+    <string name="search_apps">Cari aplikasi</string>
+    <string name="pinned">Disematkan</string>
+    <string name="all_apps">Semua aplikasi</string>
+    <string name="no_apps">Belum ada aplikasi yang tersedia</string>
+</resources>
