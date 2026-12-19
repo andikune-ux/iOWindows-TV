@@ -41,6 +41,22 @@ Workflow publikasi melakukan checkout sebelum mengunduh APK agar artifact tidak 
 
 Minimum SDK 23 (Android 6.0). Launcher memakai intent category HOME dan LEANBACK_LAUNCHER. Ketersediaan aplikasi TV bergantung pada launcher intent yang diekspos masing-masing aplikasi/perangkat.
 
-## Status
+## Fitur yang sudah tersedia
 
-Fondasi awal proyek. UI dan alur navigasi akan disempurnakan bertahap berdasarkan pengujian di perangkat TV fisik.
+- Home launcher dengan taskbar, Start Menu, pencarian, grid aplikasi, dan daftar aplikasi terbaru.
+- Deteksi aplikasi melalui kategori Android TV Leanback dan launcher Android biasa.
+- Peluncuran aplikasi TV-only melalui komponen Leanback.
+- Favorit yang dapat disematkan, dilepas, dan diurutkan; urutan tersimpan setelah aplikasi ditutup.
+- Wallpaper gradasi bawaan yang dapat dipilih.
+- Quick Settings berupa pintasan ke halaman Wi-Fi, Bluetooth, tampilan, suara, dan pengaturan Android.
+- Notification Center dengan kalender, notifikasi aktif, pembaruan otomatis saat panel terbuka, dan pembersihan riwayat lokal.
+- Pengaturan launcher untuk memilih launcher default dan mengelola akses notifikasi.
+
+## Pekerjaan dan validasi yang masih diperlukan
+
+- Uji navigasi D-pad dan fokus remote pada perangkat Android TV fisik.
+- Uji layout pada resolusi 720p, 1080p, dan 4K serta berbagai kepadatan layar.
+- Verifikasi perilaku Notification Listener dan intent pengaturan pada beberapa vendor Android TV.
+- Evaluasi performa startup, konsumsi memori, dan ukuran APK pada perangkat kelas rendah.
+
+Fitur yang membuka halaman sistem Android merupakan pintasan; launcher tidak mengubah toggle perangkat secara langsung. Menu daya hanya memindahkan launcher ke latar belakang dan tidak mematikan atau me-reboot perangkat.
