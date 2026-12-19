@@ -183,25 +183,35 @@ class MainActivity : Activity() {
     }
 
     private fun buildTaskbar() {
-        val bar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
-            setPadding(dp(12), dp(8), dp(12), dp(8)); background = rounded(0xE6222938.toInt(), 20)
+        val bar = FrameLayout(this).apply {
+            background = rounded(0xE6222938.toInt(), 20)
+            setPadding(dp(10), dp(7), dp(10), dp(7))
         }
-        bar.addView(taskButton("⊞", "Start") { togglePanel(1) }, LinearLayout.LayoutParams(dp(52), dp(46)))
-        bar.addView(taskButton("▦", "Semua aplikasi") { togglePanel(1) }, LinearLayout.LayoutParams(dp(48), dp(46)).apply { leftMargin = dp(6) })
-        bar.addView(taskButton("⚙", "Pengaturan launcher") { showLauncherSettings() }, LinearLayout.LayoutParams(dp(48), dp(46)).apply { leftMargin = dp(6) })
-        bar.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        val centerGroup = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        centerGroup.addView(taskButton("⊞", "Start") { togglePanel(1) }, LinearLayout.LayoutParams(dp(48), dp(46)))
+        centerGroup.addView(taskButton("▦", "Semua aplikasi") { togglePanel(1) }, LinearLayout.LayoutParams(dp(46), dp(46)).apply { leftMargin = dp(5) })
+        centerGroup.addView(taskButton("⚙", "Pengaturan launcher") { showLauncherSettings() }, LinearLayout.LayoutParams(dp(46), dp(46)).apply { leftMargin = dp(5) })
         taskbarApps = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        bar.addView(taskbarApps, LinearLayout.LayoutParams(-2, -1))
-        bar.addView(taskButton("◉", "Kalender dan notifikasi") { togglePanel(3) }, LinearLayout.LayoutParams(dp(48), dp(46)))
-        bar.addView(taskButton("⌁", "Pengaturan cepat") { togglePanel(2) }, LinearLayout.LayoutParams(dp(48), dp(46)).apply { leftMargin = dp(6) })
+        centerGroup.addView(taskbarApps, LinearLayout.LayoutParams(-2, -1).apply { leftMargin = dp(7) })
+        bar.addView(centerGroup, FrameLayout.LayoutParams(-2, -1, Gravity.CENTER))
+
+        val systemTray = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        systemTray.addView(taskButton("◉", "Kalender dan notifikasi") { togglePanel(3) }, LinearLayout.LayoutParams(dp(42), dp(44)))
+        systemTray.addView(taskButton("⌁", "Pengaturan cepat") { togglePanel(2) }, LinearLayout.LayoutParams(dp(42), dp(44)).apply { leftMargin = dp(3) })
         clock = TextView(this).apply {
             textSize = 12f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
-            setPadding(dp(12), 0, dp(8), 0); isFocusable = true
+            setPadding(dp(8), 0, dp(4), 0); isFocusable = true
             setOnClickListener { togglePanel(3) }
             setOnFocusChangeListener { v, f -> v.background = if (f) rounded(0xFF405875.toInt(), 12) else null }
         }
-        bar.addView(clock, LinearLayout.LayoutParams(dp(88), -1))
+        systemTray.addView(clock, LinearLayout.LayoutParams(dp(82), -1))
+        bar.addView(systemTray, FrameLayout.LayoutParams(-2, -1, Gravity.END or Gravity.CENTER_VERTICAL))
         root.addView(bar, FrameLayout.LayoutParams(-1, dp(64), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
             leftMargin = dp(120); rightMargin = dp(120); bottomMargin = dp(14)
         })
