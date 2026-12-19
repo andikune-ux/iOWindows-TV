@@ -39,11 +39,11 @@ Workflow publikasi melakukan checkout sebelum mengunduh APK agar artifact tidak 
 
 ## Catatan kompatibilitas
 
-Minimum SDK 23 (Android 6.0). Launcher memakai intent category HOME dan LEANBACK_LAUNCHER. Ketersediaan aplikasi TV bergantung pada launcher intent yang diekspos masing-masing aplikasi/perangkat.
+Minimum SDK 23 (Android 6.0). Launcher memakai intent category HOME, LEANBACK_LAUNCHER, dan LAUNCHER agar dapat dipilih sebagai launcher TV sekaligus dikenali oleh app drawer Android biasa. Ketersediaan aplikasi TV bergantung pada launcher intent yang diekspos masing-masing aplikasi/perangkat.
 
 ## Fitur yang sudah tersedia
 
-- Home launcher dengan taskbar, Start Menu, pencarian, grid aplikasi, dan daftar aplikasi terbaru.
+- Home launcher dengan taskbar, Start Menu, pencarian, grid aplikasi, fokus awal untuk remote TV, dan daftar aplikasi terbaru dengan urutan yang dipertahankan.
 - Deteksi aplikasi melalui kategori Android TV Leanback dan launcher Android biasa.
 - Peluncuran aplikasi TV-only melalui komponen Leanback.
 - Favorit yang dapat disematkan, dilepas, dan diurutkan; urutan tersimpan setelah aplikasi ditutup.
