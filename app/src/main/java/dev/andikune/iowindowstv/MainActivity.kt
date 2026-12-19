@@ -298,7 +298,8 @@ class MainActivity : Activity() {
     private fun renderStart(query: String) {
         if (!::startContent.isInitialized) return
         startContent.removeAllViews()
-        val found = apps.filter { it.label.contains(query, true) }
+        val matchingLabels = LauncherState.filterLabels(apps.map { it.label }, query).toSet()
+        val found = apps.filter { matchingLabels.contains(it.label) }
         if (query.isBlank()) {
             startContent.addView(section("Disematkan"))
             val favGrid = GridLayout(this).apply { columnCount = 5 }
@@ -358,7 +359,7 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this).setTitle(app.label)
             .setItems(arrayOf(if (exists) "Lepas dari Start" else "Sematkan ke Start", "Info aplikasi")) { _, which ->
                 if (which == 0) {
-                    if (exists) pinned.remove(app.pkg) else pinned.add(app.pkg)
+                    pinned.clear(); pinned.addAll(LauncherState.togglePinned(pinned, app.pkg))
                     saveState(); renderHome(); renderStart(search.text.toString())
                 } else try {
                     startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + app.pkg)))
@@ -450,8 +451,7 @@ class MainActivity : Activity() {
     private fun launchApp(pkg: String) {
         val intent = packageManager.getLaunchIntentForPackage(pkg)
         if (intent != null) {
-            recent.remove(pkg); recent.add(pkg)
-            while (recent.size > 8) recent.remove(recent.first())
+            recent.clear(); recent.addAll(LauncherState.appendRecent(recent, pkg))
             saveState(); startActivity(intent)
         } else Toast.makeText(this, "Aplikasi tidak dapat dibuka", Toast.LENGTH_SHORT).show()
         closePanels()
