@@ -22,6 +22,21 @@ gradle lintDebug
 
 APK debug: `app/build/outputs/apk/debug/app-debug.apk`.
 
+## GitHub Actions CI/CD
+
+Workflow dipisah agar Unit Test, Build APK, dan Android Lint berjalan paralel. Release hanya diterbitkan setelah CI berhasil dan APK ditandatangani dengan keystore permanen.
+
+Untuk mengaktifkan publikasi Release, tambahkan GitHub Actions Repository Secrets berikut:
+
+- `ANDROID_KEYSTORE_BASE64`: file keystore JKS/PKCS12 yang dikodekan Base64.
+- `ANDROID_STORE_PASSWORD`: password keystore.
+- `ANDROID_KEY_ALIAS`: alias key.
+- `ANDROID_KEY_PASSWORD`: password key.
+
+Gunakan keystore yang sama untuk setiap versi agar APK baru dapat memperbarui instalasi sebelumnya. Jangan membuat atau mengganti keystore untuk setiap build. Jika secrets belum tersedia, Unit Test, Build, dan Lint tetap berjalan; publikasi Release bertanda tangan dilewati.
+
+Artifact CI disimpan selama 7 hari (APK release bertanda tangan 14 hari). Workflow Artifact Cleanup berjalan otomatis setiap hari pukul 00.00 WIB dan mempertahankan 3 artifact terbaru untuk setiap nama/jenis artifact. Tidak ada workflow penghapusan riwayat run.
+
 ## Catatan kompatibilitas
 
 Minimum SDK 23 (Android 6.0). Launcher memakai intent category HOME dan LEANBACK_LAUNCHER. Ketersediaan aplikasi TV bergantung pada launcher intent yang diekspos masing-masing aplikasi/perangkat.
