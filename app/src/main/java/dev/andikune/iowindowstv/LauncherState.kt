@@ -8,6 +8,18 @@ internal object LauncherState {
         }
     }
 
+    fun movePinned(current: Set<String>, packageName: String, offset: Int): Set<String> {
+        require(offset == -1 || offset == 1)
+        val ordered = current.toMutableList()
+        val index = ordered.indexOf(packageName)
+        if (index < 0) return LinkedHashSet(current)
+        val target = index + offset
+        if (target !in ordered.indices) return LinkedHashSet(current)
+        val item = ordered.removeAt(index)
+        ordered.add(target, item)
+        return LinkedHashSet(ordered)
+    }
+
     fun filterLabels(labels: List<String>, query: String): List<String> {
         if (query.isBlank()) return labels
         return labels.filter { it.contains(query.trim(), ignoreCase = true) }
