@@ -359,7 +359,8 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this).setTitle(app.label)
             .setItems(arrayOf(if (exists) "Lepas dari Start" else "Sematkan ke Start", "Info aplikasi")) { _, which ->
                 if (which == 0) {
-                    pinned.clear(); pinned.addAll(LauncherState.togglePinned(pinned, app.pkg))
+                    val updatedPins = LauncherState.togglePinned(pinned, app.pkg)
+                    pinned.clear(); pinned.addAll(updatedPins)
                     saveState(); renderHome(); renderStart(search.text.toString())
                 } else try {
                     startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + app.pkg)))
