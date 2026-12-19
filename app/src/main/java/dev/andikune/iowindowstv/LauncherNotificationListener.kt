@@ -7,23 +7,58 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 class LauncherNotificationListener : NotificationListenerService() {
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        activeNotifications?.forEach { storeNotification(it) }
+    }
+
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
-        val notification = sbn?.notification ?: return
+        sbn?.let { storeNotification(it) }
+    }
+
+    override fun onNotificationRemoved(
+        sbn: StatusBarNotification?,
+        rankingMap: RankingMap?,
+        reason: Int
+    ) {
+        val key = sbn?.key ?: return
+        val prefs = getSharedPreferences("launcher_notifications", MODE_PRIVATE)
+        val old = readItems(prefs.getString("items", "[]"))
+        val next = JSONArray()
+        for (index in 0 until old.length()) {
+            val item = old.optJSONObject(index)
+            // Keep legacy string entries until the user clears notification history.
+            if (item == null || item.optString("key") != key) next.put(old.get(index))
+        }
+        prefs.edit().putString("items", next.toString()).apply()
+    }
+
+    private fun storeNotification(sbn: StatusBarNotification) {
+        val notification = sbn.notification ?: return
         val extras = notification.extras ?: return
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
-        val body = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim().orEmpty()
+        val body = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
+            ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString()?.trim().orEmpty()
         if (title.isBlank() && body.isBlank()) return
         val appName = try {
             packageManager.getApplicationLabel(packageManager.getApplicationInfo(sbn.packageName, 0)).toString()
         } catch (_: Exception) { sbn.packageName }
         val display = listOf(appName, title, body).filter { it.isNotBlank() }.joinToString("\n")
         val prefs = getSharedPreferences("launcher_notifications", MODE_PRIVATE)
-        val old = try { JSONArray(prefs.getString("items", "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
-        val next = JSONArray().put(display)
-        for (index in 0 until minOf(old.length(), 19)) {
-            val value = old.optString(index)
-            if (value != display) next.put(value)
+        val old = readItems(prefs.getString("items", "[]"))
+        val next = JSONArray().put(JSONObject().put("key", sbn.key).put("display", display))
+        for (index in 0 until old.length()) {
+            val item = old.optJSONObject(index)
+            val oldKey = item?.optString("key").orEmpty()
+            if (oldKey != sbn.key && next.length() < 20) next.put(old.get(index))
+            else if (item == null && next.length() < 20) next.put(old.get(index))
         }
         prefs.edit().putString("items", next.toString()).apply()
+    }
+
+    private fun readItems(raw: String?): JSONArray = try {
+        JSONArray(raw ?: "[]")
+    } catch (_: Exception) {
+        JSONArray()
     }
 }
