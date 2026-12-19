@@ -212,8 +212,10 @@ class MainActivity : Activity() {
         }
         systemTray.addView(clock, LinearLayout.LayoutParams(dp(82), -1))
         bar.addView(systemTray, FrameLayout.LayoutParams(-2, -1, Gravity.END or Gravity.CENTER_VERTICAL))
+        val screenWidthDp = resources.displayMetrics.widthPixels / resources.displayMetrics.density
+        val taskbarMargin = ((screenWidthDp - 632f) / 2f).toInt().coerceIn(4, 120)
         root.addView(bar, FrameLayout.LayoutParams(-1, dp(64), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
-            leftMargin = dp(120); rightMargin = dp(120); bottomMargin = dp(14)
+            leftMargin = dp(taskbarMargin); rightMargin = dp(taskbarMargin); bottomMargin = dp(14)
         })
     }
 
