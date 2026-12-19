@@ -544,8 +544,11 @@ class MainActivity : Activity() {
         if (requestCode != wallpaperPickerRequest || resultCode != RESULT_OK) return
         val uri = data?.data ?: return
         try {
-            val flags = data.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION
-            if (flags != 0) runCatching { contentResolver.takePersistableUriPermission(uri, flags) }
+            if ((data.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0) {
+                runCatching {
+                    contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+            }
             customWallpaperUri = uri
             prefs.edit().putString("custom_wallpaper_uri", uri.toString()).apply()
             applyCustomWallpaper()
