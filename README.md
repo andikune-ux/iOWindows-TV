@@ -55,7 +55,7 @@ Minimum SDK 23 (Android 6.0). Launcher memakai intent category HOME, LEANBACK_LA
 - This PC membuka Penyimpanan Internal (/storage/emulated/0) langsung tanpa pemilih folder; folder standar Android dan isi yang dapat diakses ditampilkan dengan navigasi remote.
 - File Explorer memakai akses file sistem Android: Android 11+ dapat meminta izin khusus Kelola semua file untuk akses penuh; jika tidak diberikan, Explorer tetap dalam mode read-only sejauh yang diizinkan Android.
 - Recycle Bin menyimpan item pada folder tersembunyi .iowindows_recycle_bin di penyimpanan internal, dengan pemulihan nama aman saat nama asal sudah digunakan.
-- Ikon desktop This PC dan Recycle Bin memakai aset vektor lokal bergaya Windows 11.
+- Ikon desktop This PC dan Recycle Bin memakai aset ICO Windows 11 dari paket ikon sistem yang diatribusikan pada dokumen aset. Recycle Bin berubah otomatis antara ikon kosong dan penuh.
 - Daftar aplikasi mempertahankan beberapa aktivitas launcher dalam satu paket; tekan lama untuk memilih aktivitas lain jika tersedia.
 - Ukuran teks mengikuti skala responsif UI pada berbagai resolusi.
 - Status Wi-Fi, Bluetooth, dan baterai diperbarui ketika perubahan sistem diterima.

@@ -573,8 +573,9 @@ class MainActivity : Activity() {
     private fun renderHome() {
         appGrid.columnCount = 2
         appGrid.removeAllViews()
-        appGrid.addView(desktopSystemTile("This PC", R.drawable.ic_desktop_this_pc) { openMyComputer() })
-        appGrid.addView(desktopSystemTile("Recycle Bin", R.drawable.ic_desktop_recycle_bin) { openRecycleBin() })
+        appGrid.addView(desktopSystemTile("This PC", R.drawable.ic_desktop_this_pc, "desktop") { openMyComputer() })
+        val recycleIcon = if (windowsFileManager.hasTrashItems()) "recyclebinfull" else "recyclebinempty"
+        appGrid.addView(desktopSystemTile("Recycle Bin", R.drawable.ic_desktop_recycle_bin, recycleIcon) { openRecycleBin() })
         val favorites = pinned.mapNotNull { pkg -> apps.firstOrNull { it.pkg == pkg } }
         val shown = (if (favorites.isEmpty()) apps else favorites).take(18)
         shown.forEach { appGrid.addView(desktopAppTile(it)) }
@@ -585,7 +586,7 @@ class MainActivity : Activity() {
         })
     }
 
-    private fun desktopSystemTile(label: String, iconRes: Int, action: () -> Unit): View =
+    private fun desktopSystemTile(label: String, iconRes: Int, iconAsset: String? = null, action: () -> Unit): View =
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -600,7 +601,9 @@ class MainActivity : Activity() {
                 view.scaleY = if (focused) 1.04f else 1f
             }
             addView(ImageView(this@MainActivity).apply {
-                setImageResource(iconRes)
+                val windowsIcon = iconAsset?.let { WindowsTaskbarIcon.load(this@MainActivity, it) }
+                if (windowsIcon != null) setImageDrawable(windowsIcon) else setImageResource(iconRes)
+                tag = "desktop-system-icon:$label"
                 scaleType = ImageView.ScaleType.FIT_CENTER
             }, LinearLayout.LayoutParams(dp(42), dp(42)))
             addView(TextView(this@MainActivity).apply {
@@ -620,6 +623,15 @@ class MainActivity : Activity() {
 
     internal fun openMyComputer() = windowsFileManager.openComputer()
     internal fun openRecycleBin() = windowsFileManager.openRecycleBin()
+
+    internal fun refreshRecycleBinDesktopIcon() {
+        if (!::appGrid.isInitialized) return
+        val tile = (0 until appGrid.childCount).map { appGrid.getChildAt(it) }
+            .firstOrNull { it.contentDescription == "Recycle Bin" } ?: return
+        val iconView = tile.findViewWithTag<ImageView>("desktop-system-icon:Recycle Bin") ?: return
+        val iconName = if (windowsFileManager.hasTrashItems()) "recyclebinfull" else "recyclebinempty"
+        WindowsTaskbarIcon.load(this, iconName)?.let(iconView::setImageDrawable)
+    }
 
     private fun desktopAppTile(app: LauncherAppEntry): View {
         val tile = LinearLayout(this).apply {

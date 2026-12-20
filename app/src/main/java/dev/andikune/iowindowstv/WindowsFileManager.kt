@@ -53,6 +53,8 @@ internal class WindowsFileManager(private val activity: MainActivity) {
         }
     }
 
+    fun hasTrashItems(): Boolean = runCatching { bin.listFiles()?.isNotEmpty() == true }.getOrDefault(false)
+
     fun openRecycleBin() {
         current = bin
         parents.clear()
@@ -348,6 +350,7 @@ internal class WindowsFileManager(private val activity: MainActivity) {
         }
         saveTrash(target, TrashInfo(file.absolutePath, file.name))
         toast("Dipindahkan ke Recycle Bin.")
+        activity.refreshRecycleBinDesktopIcon()
         render()
     }
 
@@ -361,6 +364,7 @@ internal class WindowsFileManager(private val activity: MainActivity) {
         if (!restored) { deleteRecursivelySafe(target); toast("Item tidak dapat dipulihkan."); return }
         removeTrash(file)
         toast(if (target.name == desired) "Item dipulihkan." else "Dipulihkan sebagai ${target.name} karena nama asal sudah digunakan.")
+        activity.refreshRecycleBinDesktopIcon()
         render()
     }
 
@@ -368,7 +372,7 @@ internal class WindowsFileManager(private val activity: MainActivity) {
         AlertDialog.Builder(activity).setTitle("Hapus permanen?")
             .setMessage("“${file.name}” tidak dapat dipulihkan setelah dihapus.")
             .setNegativeButton("Batal", null).setPositiveButton("Hapus") { _, _ ->
-                if (deleteRecursivelySafe(file)) { removeTrash(file); toast("Item dihapus permanen."); render() }
+                if (deleteRecursivelySafe(file)) { removeTrash(file); toast("Item dihapus permanen."); activity.refreshRecycleBinDesktopIcon(); render() }
                 else toast("Item tidak dapat dihapus.")
             }.show()
     }
@@ -378,6 +382,7 @@ internal class WindowsFileManager(private val activity: MainActivity) {
             .setMessage("Semua item akan dihapus permanen.")
             .setNegativeButton("Batal", null).setPositiveButton("Kosongkan") { _, _ ->
                 bin.listFiles()?.forEach { item -> if (deleteRecursivelySafe(item)) removeTrash(item) }
+                activity.refreshRecycleBinDesktopIcon()
                 render()
             }.show()
     }
