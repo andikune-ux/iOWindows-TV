@@ -39,7 +39,7 @@ class LauncherConfigTest {
         val cells = CalendarGridModel.cells(february2026, february2026, null)
 
         assertEquals(28, cells.count { it.day != null })
-        assertEquals(6, cells.first { it.day != null }.day)
+        assertEquals(1, cells.first { it.day != null }.day)
         assertEquals(6, cells.count { it.day == null })
     }
 
