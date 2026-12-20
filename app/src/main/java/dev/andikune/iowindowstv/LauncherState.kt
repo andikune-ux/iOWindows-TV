@@ -12,6 +12,29 @@ internal object LauncherState {
         return sizeSp * scale
     }
 
+    data class WidgetPosition(val x: Float, val y: Float)
+    data class WidgetSize(val width: Int, val height: Int)
+
+    fun clampWidgetPosition(x: Float, y: Float, maxX: Int, maxY: Int): WidgetPosition =
+        WidgetPosition(x.coerceIn(0f, maxX.coerceAtLeast(0).toFloat()), y.coerceIn(0f, maxY.coerceAtLeast(0).toFloat()))
+
+    fun resizeWidget(
+        width: Int,
+        height: Int,
+        deltaWidth: Int,
+        deltaHeight: Int,
+        maxWidth: Int,
+        minWidth: Int = 180,
+        minHeight: Int = 76,
+        maxHeight: Int = 300
+    ): WidgetSize {
+        val boundedMaxWidth = maxWidth.coerceAtLeast(minWidth)
+        return WidgetSize(
+            (width + deltaWidth).coerceIn(minWidth, boundedMaxWidth),
+            (height + deltaHeight).coerceIn(minHeight, maxHeight.coerceAtLeast(minHeight))
+        )
+    }
+
     fun <T> uniqueActivitiesByComponent(items: List<T>, componentKey: (T) -> String): List<T> {
         val seen = LinkedHashSet<String>()
         return items.filter { seen.add(componentKey(it)) }
