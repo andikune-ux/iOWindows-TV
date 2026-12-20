@@ -958,8 +958,7 @@ class MainActivity : Activity() {
     }
 
     private fun startMovingDesktopWidget(id: String, frame: View) {
-        val lp = frame.layoutParams as? FrameLayout.LayoutParams ?: return
-        movingDesktopWidgetOriginal = Pair(lp.leftMargin, lp.topMargin)
+        movingDesktopWidgetOriginal = Pair(frame.x.toInt(), frame.y.toInt())
         movingDesktopWidgetId = id
         frame.foreground = focusSurface(0x22315B82, 12)
         frame.contentDescription = "Mode pindahkan $id. Gunakan tombol arah untuk menggeser, OK menyimpan, Back membatalkan."
@@ -971,12 +970,10 @@ class MainActivity : Activity() {
         val id = movingDesktopWidgetId ?: return
         val frame = (0 until desktopWidgets.childCount).map { desktopWidgets.getChildAt(it) }
             .firstOrNull { it.tag == "widget-frame:$id" } ?: return
-        val lp = frame.layoutParams as? FrameLayout.LayoutParams ?: return
-        val maxX = (desktopWidgets.width - frame.width - dp(8)).coerceAtLeast(0)
-        val maxY = (desktopWidgets.height - frame.height - dp(76)).coerceAtLeast(0)
-        lp.leftMargin = (lp.leftMargin + dp(dx)).coerceIn(0, maxX)
-        lp.topMargin = (lp.topMargin + dp(dy)).coerceIn(0, maxY)
-        frame.layoutParams = lp
+        val maxX = (root.width - frame.width).coerceAtLeast(0)
+        val maxY = (root.height - frame.height).coerceAtLeast(0)
+        frame.x = (frame.x + dp(dx)).coerceIn(0f, maxX.toFloat())
+        frame.y = (frame.y + dp(dy)).coerceIn(0f, maxY.toFloat())
     }
 
     private fun finishMovingDesktopWidget(save: Boolean) {
@@ -984,17 +981,13 @@ class MainActivity : Activity() {
         val frame = (0 until desktopWidgets.childCount).map { desktopWidgets.getChildAt(it) }
             .firstOrNull { it.tag == "widget-frame:$id" }
         if (frame != null) {
-            val lp = frame.layoutParams as? FrameLayout.LayoutParams
-            if (save && lp != null) {
-                val density = resources.displayMetrics.density
-                prefs.edit().putInt("desktop_widget_x_$id", (lp.leftMargin / density).toInt())
-                    .putInt("desktop_widget_y_$id", (lp.topMargin / density).toInt()).apply()
+            if (save) {
+                val unit = resources.displayMetrics.density * uiScale
+                prefs.edit().putInt("desktop_widget_x_$id", (frame.x / unit).toInt())
+                    .putInt("desktop_widget_y_$id", (frame.y / unit).toInt()).apply()
             } else {
-                lp?.let {
-                    it.leftMargin = movingDesktopWidgetOriginal.first
-                    it.topMargin = movingDesktopWidgetOriginal.second
-                    frame.layoutParams = it
-                }
+                frame.x = movingDesktopWidgetOriginal.first.toFloat()
+                frame.y = movingDesktopWidgetOriginal.second.toFloat()
             }
             frame.foreground = null
             frame.contentDescription = "$id. Tekan OK untuk pengaturan; pilih Mode Pindahkan untuk menggeser."
@@ -1293,10 +1286,23 @@ class MainActivity : Activity() {
             val savedX = prefs.getInt("desktop_widget_x_$id", defaultX).coerceAtLeast(0)
             val savedY = prefs.getInt("desktop_widget_y_$id", 24 + index * (savedHeight + 12)).coerceAtLeast(0)
             desktopWidgets.addView(frame, FrameLayout.LayoutParams(dp(savedWidth), dp(savedHeight)).apply {
-                gravity = Gravity.TOP or Gravity.START
-                leftMargin = dp(savedX)
-                topMargin = dp(savedY)
+                gravity = Gravity.TOP or Gravity.LEFT
             })
+            frame.post {
+                val maxX = (root.width - frame.width).coerceAtLeast(0)
+                val maxY = (root.height - frame.height).coerceAtLeast(0)
+                val x = dp(savedX).coerceIn(0, maxX)
+                val y = dp(savedY).coerceIn(0, maxY)
+                frame.x = x.toFloat()
+                frame.y = y.toFloat()
+                val unit = resources.displayMetrics.density * uiScale
+                val normalizedX = (x / unit).toInt()
+                val normalizedY = (y / unit).toInt()
+                if (normalizedX != savedX || normalizedY != savedY) {
+                    prefs.edit().putInt("desktop_widget_x_$id", normalizedX)
+                        .putInt("desktop_widget_y_$id", normalizedY).apply()
+                }
+            }
         }
     }
 
