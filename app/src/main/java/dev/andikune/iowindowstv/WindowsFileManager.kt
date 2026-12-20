@@ -7,6 +7,7 @@ import android.os.Build
 import android.provider.DocumentsContract
 import android.text.InputType
 import android.view.Gravity
+import android.view.KeyEvent
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -125,6 +126,12 @@ internal class WindowsFileManager(private val activity: MainActivity) {
             .setTitle(if (trashMode) "Recycle Bin" else "File Explorer · This PC")
             .setView(panel).setNegativeButton("Tutup", null).create()
         dialog?.show()
+        dialog?.setOnKeyListener { _, keyCode, event ->
+            if (keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_ESCAPE) {
+                if (event.action == KeyEvent.ACTION_UP) goUp()
+                true
+            } else false
+        }
         val availableWidth = (activity.resources.displayMetrics.widthPixels - activity.dp(32)).coerceAtLeast(activity.dp(280))
         dialog?.window?.setLayout(activity.dp(560).coerceAtMost(availableWidth), -2)
         render()
@@ -163,6 +170,12 @@ internal class WindowsFileManager(private val activity: MainActivity) {
     }
 
     private fun render() {
+        if (usableTree() == null) {
+            dialog?.dismiss()
+            rootView = null
+            askForFolder()
+            return
+        }
         val panel = rootView ?: return
         panel.findViewWithTag<TextView>("explorer-path")?.text =
             (parents.map { it.second } + currentName).joinToString("  ›  ")
@@ -285,7 +298,9 @@ internal class WindowsFileManager(private val activity: MainActivity) {
         AlertDialog.Builder(activity).setTitle("Ganti nama").setView(input)
             .setPositiveButton("Simpan") { _, _ ->
                 val name = input.text.toString().trim()
-                if (WindowsFileManagerRules.isValidName(name) && name != entry.name) {
+                if (!WindowsFileManagerRules.isValidName(name)) {
+                    toast("Nama file atau folder tidak valid.")
+                } else if (name != entry.name) {
                     val result = docUri(entry.id)?.let { runCatching { DocumentsContract.renameDocument(resolver, it, name) }.getOrNull() }
                     if (result == null) toast("Nama tidak dapat diubah.") else render()
                 }
