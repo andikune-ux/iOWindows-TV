@@ -12,6 +12,16 @@ import android.view.Gravity
 internal object WallpaperAssetLoader {
     private var cachedBloom: Bitmap? = null
 
+    internal fun sampleSize(width: Int, height: Int, maxWidth: Int, maxHeight: Int): Int {
+        if (width <= 0 || height <= 0 || maxWidth <= 0 || maxHeight <= 0) return 1
+        var sample = 1
+        while (width / sample > maxWidth || height / sample > maxHeight) {
+            if (sample > (1 shl 29)) break
+            sample *= 2
+        }
+        return sample
+    }
+
     fun defaultBackground(context: Context): Drawable {
         val bitmap = cachedBloom ?: runCatching {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -19,9 +29,9 @@ internal object WallpaperAssetLoader {
                 BitmapFactory.decodeStream(it, null, bounds)
             }
             if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
-            var sample = 1
-            while (bounds.outWidth / sample > 1920 || bounds.outHeight / sample > 1200) sample *= 2
-            val options = BitmapFactory.Options().apply { inSampleSize = sample }
+            val options = BitmapFactory.Options().apply {
+                inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight, 1920, 1200)
+            }
             context.assets.open("windows11/wallpaper-bloom.jpg").use {
                 BitmapFactory.decodeStream(it, null, options)
             }
@@ -44,9 +54,9 @@ internal object WallpaperAssetLoader {
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
             throw IllegalStateException("Berkas wallpaper tidak valid")
         }
-        var sample = 1
-        while (bounds.outWidth / sample > 1920 || bounds.outHeight / sample > 1080) sample *= 2
-        val options = BitmapFactory.Options().apply { inSampleSize = sample }
+        val options = BitmapFactory.Options().apply {
+            inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight, 1920, 1080)
+        }
         val bitmap = context.contentResolver.openInputStream(uri)?.use {
             BitmapFactory.decodeStream(it, null, options)
         } ?: throw IllegalStateException("Bitmap wallpaper tidak dapat dibaca")
