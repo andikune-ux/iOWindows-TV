@@ -1064,12 +1064,12 @@ class MainActivity : Activity() {
             "Pindahkan ke bawah",
             "Perkecil ukuran",
             "Perbesar ukuran",
-            "Ukuran saat ini: $sizeLabel",
-            if (id == "clock") "Pilih template jam" else "Buka Pengaturan Cepat",
-            if (id == "clock") "Buka Pengaturan Cepat" else "Mode Pindahkan (remote)",
-            if (id == "clock") "Mode Pindahkan (remote)" else "Nonaktifkan widget",
-            if (id == "clock") "Nonaktifkan widget" else ""
-        )
+            "Ukuran saat ini: $sizeLabel"
+        ) + if (id == "clock") {
+            arrayOf("Pilih template jam", "Buka Pengaturan Cepat", "Mode Pindahkan (remote)", "Nonaktifkan widget")
+        } else {
+            arrayOf("Buka Pengaturan Cepat", "Mode Pindahkan (remote)", "Nonaktifkan widget")
+        }
         AlertDialog.Builder(this).setTitle(DesktopWidgetCatalog.items.first { it.id == id }.label)
             .setItems(actions) { _, which ->
                 when (which) {
