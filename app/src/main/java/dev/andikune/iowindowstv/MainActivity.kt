@@ -79,12 +79,6 @@ class MainActivity : Activity() {
     private var customWallpaperUri: Uri? = null
     private val wallpaperPickerRequest = 4102
     private data class AppEntry(val label: String, val pkg: String, val icon: android.graphics.drawable.Drawable, val component: ComponentName)
-    private val wallpaperColors = arrayOf(
-        intArrayOf(0xFF183E63.toInt(), 0xFF10131D.toInt(), 0xFF20243D.toInt()),
-        intArrayOf(0xFF123D43.toInt(), 0xFF101820.toInt(), 0xFF263B45.toInt()),
-        intArrayOf(0xFF3A2458.toInt(), 0xFF171322.toInt(), 0xFF26365A.toInt()),
-        intArrayOf(0xFF56321F.toInt(), 0xFF171717.toInt(), 0xFF34302A.toInt())
-    )
     private val wallpaperLabels = arrayOf("Windows 11 Bloom")
     private val notificationRefreshTask = object : Runnable {
         override fun run() {
@@ -111,11 +105,11 @@ class MainActivity : Activity() {
         val timeShort = SimpleDateFormat("HH:mm", locale).format(date)
         return when (template.coerceIn(0, 5)) {
             0 -> timeShort
-            1 -> "$dateLong\\n$time24"
-            2 -> "$dateLong\\n$timeShort"
-            3 -> "$time24\\n$dateLong"
+            1 -> "$dateLong\n$time24"
+            2 -> "$dateLong\n$timeShort"
+            3 -> "$time24\n$dateLong"
             4 -> "$dateShort · $timeShort"
-            else -> SimpleDateFormat("hh:mm:ss a", locale).format(date) + "\\n" + dateLong
+            else -> SimpleDateFormat("hh:mm:ss a", locale).format(date) + "\n" + dateLong
         }
     }
 
@@ -126,8 +120,9 @@ class MainActivity : Activity() {
             val card = frame.getChildAt(0) as? LinearLayout ?: continue
             for (childIndex in 0 until card.childCount) {
                 val row = card.getChildAt(childIndex) as? TextView ?: continue
-                if (row.tag == "clock-widget-value") {
-                    row.text = clockWidgetText(prefs.getInt("desktop_widget_clock_template", 0))
+                when (row.tag) {
+                    "clock-widget-value" -> row.text = clockWidgetText(prefs.getInt("desktop_widget_clock_template", 0))
+                    "calendar-widget-value" -> row.text = SimpleDateFormat("EEEE, d MMMM yyyy", Locale.getDefault()).format(Date())
                 }
             }
         }
@@ -188,6 +183,9 @@ class MainActivity : Activity() {
         super.onResume()
         if (::appGrid.isInitialized) loadApps()
         if (::notificationAccessButton.isInitialized) updateNotificationAccessButton()
+        if (::quickWifiStatus.isInitialized) updateQuickWifiStatus()
+        if (::quickBluetoothStatus.isInitialized) updateQuickBluetoothStatus()
+        if (::quickBatteryStatus.isInitialized) updateQuickBatteryStatus()
         hideBars()
     }
 
@@ -315,13 +313,13 @@ class MainActivity : Activity() {
         desktopHeader.addView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(TextView(this@MainActivity).apply {
-                text = "Desktop saat ini"
+                text = "Riwayat aplikasi"
                 textSize = 12f
                 typeface = Typeface.DEFAULT_BOLD
                 setTextColor(Color.WHITE)
             })
             addView(TextView(this@MainActivity).apply {
-                text = "Ruang kerja iOWindows TV"
+                text = "Aplikasi yang dibuka melalui launcher"
                 textSize = 10f
                 setTextColor(0xFFBFC8D5.toInt())
             })
@@ -418,7 +416,7 @@ class MainActivity : Activity() {
             topMargin = dp(5)
         })
         dialog = AlertDialog.Builder(this)
-            .setTitle("Task View")
+            .setTitle("Aplikasi terbaru")
             .setView(dialogContent)
             .setNegativeButton("Tutup", null)
             .setNeutralButton("Hapus semua riwayat", null)
@@ -515,11 +513,15 @@ class MainActivity : Activity() {
             setOnEditorActionListener { _, action, _ ->
                 if (action == EditorInfo.IME_ACTION_SEARCH || action == EditorInfo.IME_ACTION_DONE) {
                     val query = text.toString().trim()
-                    val app = apps.firstOrNull { it.label.contains(query, true) }
-                    if (app != null) launchApp(app.pkg) else {
-                        val action = startSearchActions(query).firstOrNull()
-                        if (action != null) openSystemAction(action.second)
-                        else Toast.makeText(this@MainActivity, "Tidak ada hasil yang cocok", Toast.LENGTH_SHORT).show()
+                    if (query.isBlank()) {
+                        Toast.makeText(this@MainActivity, "Masukkan kata kunci pencarian", Toast.LENGTH_SHORT).show()
+                    } else {
+                        val app = apps.firstOrNull { it.label.contains(query, true) }
+                        if (app != null) launchApp(app.pkg) else {
+                            val action = startSearchActions(query).firstOrNull()
+                            if (action != null) openSystemAction(action.second)
+                            else Toast.makeText(this@MainActivity, "Tidak ada hasil yang cocok", Toast.LENGTH_SHORT).show()
+                        }
                     }
                     true
                 } else false
@@ -672,15 +674,18 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
         }
         notificationHeader.addView(panelTitle("Notifikasi"), LinearLayout.LayoutParams(0, -2, 1f))
-        notificationHeader.addView(taskButton("×", "Bersihkan riwayat notifikasi") {
-            LauncherNotificationListener.dismissAllNotifications()
+        notificationHeader.addView(taskButton("×", "Hapus riwayat notifikasi") {
             getSharedPreferences("launcher_notifications", MODE_PRIVATE).edit()
                 .putString("items", "[]").apply()
             refreshNotifications()
         }, LinearLayout.LayoutParams(dp(42), dp(38)))
         notificationPanel.addView(notificationHeader)
         notificationList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        notificationPanel.addView(notificationList, LinearLayout.LayoutParams(-1, 0, 1f))
+        val notificationScroll = ScrollView(this).apply {
+            isFillViewport = true
+            addView(notificationList)
+        }
+        notificationPanel.addView(notificationScroll, LinearLayout.LayoutParams(-1, 0, 1f))
         notificationAccessButton = taskButton("Aktifkan akses notifikasi", "Buka pengaturan akses notifikasi") {
             openSystemAction(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
         }.apply { textSize = 12f; setTextColor(Color.WHITE) }
@@ -800,19 +805,6 @@ class MainActivity : Activity() {
 
     private fun panelTitle(value: String) = TextView(this).apply {
         text = value; textSize = 18f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
-    }
-
-    private fun addSetting(label: String, action: String) {
-        val item = TextView(this).apply {
-            text = label; textSize = 15f; setTextColor(Color.WHITE); gravity = Gravity.CENTER_VERTICAL
-            background = rounded(0xFF303B50.toInt(), 12); setPadding(dp(14), 0, dp(14), 0)
-            isFocusable = true; isClickable = true
-            setOnClickListener { openSystemAction(action) }
-            setOnFocusChangeListener { v, f ->
-                v.background = if (f) focusSurface(0xFF405875.toInt(), 12) else rounded(0xFF303B50.toInt(), 12)
-            }
-        }
-        quickPanel.addView(item, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(8) })
     }
 
     @Suppress("DEPRECATION")
@@ -941,7 +933,7 @@ class MainActivity : Activity() {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
                 addView(section("Direkomendasikan"), LinearLayout.LayoutParams(0, dp(36), 1f))
                 addView(TextView(this@MainActivity).apply {
-                    text = "Lainnya  ›"; textSize = 10f; setTextColor(0xFFE0E0E0.toInt()); gravity = Gravity.CENTER
+                    text = "Lihat riwayat  ›"; textSize = 10f; setTextColor(0xFFE0E0E0.toInt()); gravity = Gravity.CENTER
                     isFocusable = true; isClickable = true
                     setOnClickListener { showRecentApps() }
                     setOnFocusChangeListener { view, focused ->
@@ -1089,7 +1081,7 @@ class MainActivity : Activity() {
         val frame = (0 until desktopWidgets.childCount).map { desktopWidgets.getChildAt(it) }
             .firstOrNull { it.tag == "widget-frame:$id" } ?: return
         val maxX = (root.width - frame.width).coerceAtLeast(0)
-        val maxY = (root.height - frame.height).coerceAtLeast(0)
+        val maxY = (root.height - dp(48) - frame.height).coerceAtLeast(0)
         frame.x = (frame.x + dp(dx)).coerceIn(0f, maxX.toFloat())
         frame.y = (frame.y + dp(dy)).coerceIn(0f, maxY.toFloat())
     }
@@ -1118,8 +1110,8 @@ class MainActivity : Activity() {
     private fun showClockWidgetTemplates() {
         val templates = arrayOf(
             "Digital ringkas — 13:54",
-            "Tanggal lengkap + detik — Minggu, 20 Desember 2026\\n13:54:23",
-            "Tanggal lengkap + jam — Minggu, 20 Desember 2026\\n13:54",
+            "Tanggal lengkap + detik — Minggu, 20 Desember 2026\n13:54:23",
+            "Tanggal lengkap + jam — Minggu, 20 Desember 2026\n13:54",
             "Jam dengan detik di atas tanggal",
             "Tanggal singkat + jam — Min, 20 Des 2026 · 13:54",
             "Format 12 jam + tanggal"
@@ -1320,7 +1312,7 @@ class MainActivity : Activity() {
                             }
                             if (touchMoved) {
                                 val maxX = (desktopWidgets.width - frame.width).coerceAtLeast(0)
-                                val maxY = (desktopWidgets.height - frame.height).coerceAtLeast(0)
+                                val maxY = (desktopWidgets.height - dp(48) - frame.height).coerceAtLeast(0)
                                 frame.x = (widgetStartX + dx).coerceIn(0f, maxX.toFloat())
                                 frame.y = (widgetStartY + dy).coerceIn(0f, maxY.toFloat())
                             }
@@ -1386,6 +1378,7 @@ class MainActivity : Activity() {
             card.addView(TextView(this).apply {
                 text = detail
                 if (id == "clock") tag = "clock-widget-value"
+                if (id == "calendar") tag = "calendar-widget-value"
                 textSize = when (widgetSize) { 0 -> 9f; 2 -> 13f; else -> 11f }
                 setTextColor(0xFFD8DEE8.toInt())
                 maxLines = if (id == "clock" && prefs.getInt("desktop_widget_clock_template", 0) != 0) 3 else if (widgetSize == 0) 1 else 3
@@ -1401,6 +1394,7 @@ class MainActivity : Activity() {
                 contentDescription = "Tarik untuk mengubah ukuran widget"
                 isFocusable = true
                 isClickable = true
+                setOnClickListener { showDesktopWidgetActions(id) }
                 setOnTouchListener { handle, event ->
                     when (event.actionMasked) {
                         android.view.MotionEvent.ACTION_DOWN -> {
@@ -1409,10 +1403,10 @@ class MainActivity : Activity() {
                         }
                         android.view.MotionEvent.ACTION_MOVE -> {
                             val start = handle.tag as? FloatArray ?: return@setOnTouchListener true
-                            val density = resources.displayMetrics.density
-                            val dx = ((event.rawX - start[0]) / density).toInt()
-                            val dy = ((event.rawY - start[1]) / density).toInt()
-                            val maxWidth = ((root.width / density) * 0.48f).toInt().coerceAtLeast(180).coerceAtMost(390)
+                            val unit = resources.displayMetrics.density * uiScale
+                            val dx = ((event.rawX - start[0]) / unit).toInt()
+                            val dy = ((event.rawY - start[1]) / unit).toInt()
+                            val maxWidth = ((root.width / unit) * 0.48f).toInt().coerceAtLeast(180).coerceAtMost(390)
                             val width = (start[2].toInt() + dx).coerceIn(180, maxWidth)
                             val height = (start[3].toInt() + dy).coerceIn(76, 300)
                             frame.layoutParams = (frame.layoutParams as? FrameLayout.LayoutParams
@@ -1426,11 +1420,11 @@ class MainActivity : Activity() {
                         android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
                             val start = handle.tag as? FloatArray
                             if (start != null) {
-                                val density = resources.displayMetrics.density
+                                val unit = resources.displayMetrics.density * uiScale
                                 val cancelled = event.actionMasked == android.view.MotionEvent.ACTION_CANCEL
-                                val dx = if (cancelled) 0 else ((event.rawX - start[0]) / density).toInt()
-                                val dy = if (cancelled) 0 else ((event.rawY - start[1]) / density).toInt()
-                                val maxWidth = ((root.width / density) * 0.48f).toInt().coerceAtLeast(180).coerceAtMost(390)
+                                val dx = if (cancelled) 0 else ((event.rawX - start[0]) / unit).toInt()
+                                val dy = if (cancelled) 0 else ((event.rawY - start[1]) / unit).toInt()
+                                val maxWidth = ((root.width / unit) * 0.48f).toInt().coerceAtLeast(180).coerceAtMost(390)
                                 val width = (start[2].toInt() + dx).coerceIn(180, maxWidth)
                                 val height = (start[3].toInt() + dy).coerceIn(76, 300)
                                 frame.layoutParams = (frame.layoutParams as FrameLayout.LayoutParams).apply {
@@ -1452,8 +1446,8 @@ class MainActivity : Activity() {
                 rightMargin = dp(3)
                 bottomMargin = dp(3)
             })
-            val density = resources.displayMetrics.density
-            val defaultX = ((desktopWidgets.width / density).toInt() - savedWidth - 24).coerceAtLeast(250)
+            val unit = resources.displayMetrics.density * uiScale
+            val defaultX = ((desktopWidgets.width / unit).toInt() - savedWidth - 24).coerceAtLeast(250)
             val savedX = prefs.getInt("desktop_widget_x_$id", defaultX).coerceAtLeast(0)
             val savedY = prefs.getInt("desktop_widget_y_$id", 24 + index * (savedHeight + 12)).coerceAtLeast(0)
             desktopWidgets.addView(frame, FrameLayout.LayoutParams(dp(savedWidth), dp(savedHeight)).apply {
@@ -1461,7 +1455,7 @@ class MainActivity : Activity() {
             })
             frame.post {
                 val maxX = (root.width - frame.width).coerceAtLeast(0)
-                val maxY = (root.height - frame.height).coerceAtLeast(0)
+                val maxY = (root.height - dp(48) - frame.height).coerceAtLeast(0)
                 val x = dp(savedX).coerceIn(0, maxX)
                 val y = dp(savedY).coerceIn(0, maxY)
                 frame.x = x.toFloat()
@@ -1513,7 +1507,7 @@ class MainActivity : Activity() {
         }
         return GradientDrawable(
             GradientDrawable.Orientation.TL_BR,
-            wallpaperColors[wallpaper.coerceIn(0, wallpaperColors.lastIndex)]
+            intArrayOf(0xFF183E63.toInt(), 0xFF10131D.toInt(), 0xFF20243D.toInt())
         )
     }
 
@@ -1570,8 +1564,12 @@ class MainActivity : Activity() {
         val uri = customWallpaperUri ?: return
         try {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return
+            val boundsStream = contentResolver.openInputStream(uri)
+                ?: throw IllegalStateException("Stream wallpaper tidak tersedia")
+            boundsStream.use { BitmapFactory.decodeStream(it, null, bounds) }
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+                throw IllegalStateException("Berkas wallpaper tidak valid")
+            }
             val options = BitmapFactory.Options()
             var sample = 1
             while (bounds.outWidth / sample > 1920 || bounds.outHeight / sample > 1080) sample *= 2
@@ -1583,13 +1581,6 @@ class MainActivity : Activity() {
             prefs.edit().remove("custom_wallpaper_uri").apply()
             Toast.makeText(this, "Wallpaper kustom tidak dapat dimuat", Toast.LENGTH_SHORT).show()
         }
-    }
-
-    private fun homeGridColumnCount(): Int {
-        val metrics = resources.displayMetrics
-        val widthDp = metrics.widthPixels / metrics.density
-        val usableWidth = widthDp - (108f * uiScale)
-        return (usableWidth / (148f * uiScale)).toInt().coerceIn(3, 10)
     }
 
     private fun showFavorites() {
@@ -1771,7 +1762,7 @@ class MainActivity : Activity() {
         }) else if (items.isEmpty()) notificationList.addView(TextView(this).apply {
             text = "Belum ada notifikasi baru."
             textSize = 11f; setTextColor(0xFFB8C5D8.toInt()); setPadding(0, dp(8), 0, dp(8))
-        }) else items.take(4).forEach { entry ->
+        }) else items.take(20).forEach { entry ->
             notificationList.addView(TextView(this).apply {
                 text = entry.display
                 textSize = 11f
@@ -1843,8 +1834,9 @@ class MainActivity : Activity() {
             1 -> { search.setText(""); renderStart(""); search.requestFocus() }
             2 -> {
                 if (::quickWifiStatus.isInitialized) updateQuickWifiStatus()
+                ensureBluetoothPermission()
                 if (::quickBluetoothStatus.isInitialized) updateQuickBluetoothStatus()
-                if (::quickBatteryStatus.isInitialized) quickBatteryStatus.text = "▰  " + batteryStatusLabel() + "   ›"
+                updateQuickBatteryStatus()
                 (quickPanel.getChildAt(1) as? ViewGroup)?.getChildAt(0)?.requestFocus()
             }
             3 -> {
@@ -1960,13 +1952,27 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun batteryStatusAvailable(): Boolean {
+        return try {
+            val battery = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return false
+            battery.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) >= 0 &&
+                battery.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, -1) > 0
+        } catch (_: Exception) { false }
+    }
+
+    private fun updateQuickBatteryStatus() {
+        if (!::quickBatteryStatus.isInitialized) return
+        quickBatteryStatus.visibility = if (batteryStatusAvailable()) View.VISIBLE else View.GONE
+        quickBatteryStatus.text = "▰  " + batteryStatusLabel() + "   ›"
+    }
+
     private fun batteryStatusLabel(): String {
         return try {
             val battery = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-                ?: return "Baterai: status tidak tersedia"
+                ?: return "Baterai tidak tersedia pada perangkat ini"
             val level = battery.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1)
             val scale = battery.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, -1)
-            if (level < 0 || scale <= 0) return "Baterai: status tidak tersedia"
+            if (level < 0 || scale <= 0) return "Baterai tidak tersedia pada perangkat ini"
             val percent = (level * 100 / scale).coerceIn(0, 100)
             val status = battery.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1)
             val charging = status == android.os.BatteryManager.BATTERY_STATUS_CHARGING ||
@@ -1991,6 +1997,17 @@ class MainActivity : Activity() {
     private fun wifiConnectionLabel(): String =
         if (wifiIsConnected()) "Terhubung ke jaringan Wi-Fi" else "Tidak terhubung ke Wi-Fi"
 
+
+    private fun ensureBluetoothPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+        ) requestPermissions(arrayOf(android.Manifest.permission.BLUETOOTH_CONNECT), bluetoothPermissionRequest)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == bluetoothPermissionRequest) updateQuickBluetoothStatus()
+    }
 
     @Suppress("DEPRECATION")
     private fun bluetoothConnectionLabel(): String {
@@ -2040,7 +2057,13 @@ class MainActivity : Activity() {
     }
 
     private fun openSystemAction(action: String) {
-        try { startActivity(Intent(action)); closePanels() } catch (_: Exception) { openSettings() }
+        try {
+            startActivity(Intent(action))
+            closePanels()
+        } catch (_: Exception) {
+            Toast.makeText(this, "Halaman pengaturan khusus tidak tersedia; membuka Pengaturan Android.", Toast.LENGTH_SHORT).show()
+            openSettings()
+        }
     }
 
     private fun openSettings() {
