@@ -779,9 +779,11 @@ class MainActivity : Activity() {
             setOnClickListener {
                 val selected = SimpleDateFormat("EEEE, d MMMM yyyy", Locale("id", "ID")).format(date.time)
                 Toast.makeText(this@MainActivity, selected, Toast.LENGTH_SHORT).show()
-                calendarGrid.childrenSnapshot().forEach { cell ->
+                for (index in 0 until calendarGrid.childCount) {
+                    val cell = calendarGrid.getChildAt(index)
                     if (cell is TextView && cell.tag == "selected-calendar-day") {
-                        cell.background = if (cell.contentDescription == SimpleDateFormat("EEEE, d MMMM yyyy", Locale("id", "ID")).format(Calendar.getInstance().time)) rounded(0xFF0067C0.toInt(), 18) else null
+                        val wasToday = cell.contentDescription == SimpleDateFormat("EEEE, d MMMM yyyy", Locale("id", "ID")).format(Calendar.getInstance().time)
+                        cell.background = if (wasToday) rounded(0xFF0067C0.toInt(), 18) else null
                         cell.tag = null
                     }
                 }
