@@ -187,7 +187,6 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        windowsFileManager.onResume()
         if (::appGrid.isInitialized) loadApps()
         if (::notificationAccessButton.isInitialized) updateNotificationAccessButton()
         if (::quickWifiStatus.isInitialized) updateQuickWifiStatus()
