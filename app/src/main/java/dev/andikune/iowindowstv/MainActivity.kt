@@ -154,24 +154,20 @@ class MainActivity : Activity() {
             isFocusableInTouchMode = true
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR, wallpaperColors[wallpaper])
         }
-        val content = LinearLayout(this).apply {
+        // Desktop Windows: pintasan tersusun di sisi kiri, tanpa header aplikasi.
+        content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(54), dp(30), dp(54), dp(100))
+            gravity = Gravity.TOP or Gravity.START
+            setPadding(dp(20), dp(18), dp(8), dp(70))
         }
-        content.addView(TextView(this).apply {
-            text = "Selamat datang"; textSize = 30f; setTextColor(Color.WHITE)
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        })
-        content.addView(TextView(this).apply {
-            text = "Semua hiburan Anda, dalam satu tempat"; textSize = 15f
-            setTextColor(0xFFB8C5D8.toInt()); setPadding(0, dp(6), 0, dp(24))
-        })
-        content.addView(TextView(this).apply {
-            text = "Aplikasi favorit"; textSize = 19f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
-        })
-        appGrid = GridLayout(this).apply { columnCount = homeGridColumnCount(); setPadding(0, dp(14), 0, 0) }
-        content.addView(appGrid, LinearLayout.LayoutParams(-1, 0, 1f))
-        root.addView(content, FrameLayout.LayoutParams(-1, -1))
+        appGrid = GridLayout(this).apply {
+            columnCount = 2
+            alignmentMode = GridLayout.ALIGN_BOUNDS
+            useDefaultMargins = false
+            setPadding(0, 0, 0, 0)
+        }
+        content.addView(appGrid, LinearLayout.LayoutParams(dp(206), -1))
+        root.addView(content, FrameLayout.LayoutParams(dp(230), -1, Gravity.TOP or Gravity.START))
         buildTaskbar()
         buildStartPanel()
         buildQuickPanel()
@@ -187,16 +183,17 @@ class MainActivity : Activity() {
     private fun buildTaskbar() {
         // Bar transparan bergaya Windows 11; ikon lokal agar tidak membutuhkan jaringan.
         val bar = FrameLayout(this).apply {
-            background = rounded(0xCC17191D.toInt(), 0)
-            setPadding(dp(12), dp(3), dp(12), dp(3))
-            elevation = dp(12).toFloat()
+            // Taskbar translucent Windows 11 surface; full-width strip with centered controls.
+            background = rounded(0xC91C1C1C.toInt(), 0)
+            setPadding(dp(8), dp(1), dp(8), dp(1))
+            elevation = dp(16).toFloat()
         }
         val centerGroup = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
         fun addCenter(symbol: String, label: String, action: () -> Unit) {
-            centerGroup.addView(taskButton(symbol, label, action), LinearLayout.LayoutParams(dp(48), dp(48)))
+            centerGroup.addView(taskButton(symbol, label, action), LinearLayout.LayoutParams(dp(44), dp(44)))
         }
         addCenter("⊞", "Start") { togglePanel(1) }
         addCenter("▦", "Cari aplikasi") { togglePanel(1); search.requestFocus() }
@@ -237,7 +234,7 @@ class MainActivity : Activity() {
         bar.addView(systemTray, FrameLayout.LayoutParams(-2, -1, Gravity.END or Gravity.CENTER_VERTICAL))
         bar.addView(View(this).apply { setBackgroundColor(0x24FFFFFF) },
             FrameLayout.LayoutParams(-1, dp(1), Gravity.TOP))
-        root.addView(bar, FrameLayout.LayoutParams(-1, dp(56), Gravity.BOTTOM))
+        root.addView(bar, FrameLayout.LayoutParams(-1, dp(48), Gravity.BOTTOM))
     }
 
     private fun showRecentApps() {
@@ -288,11 +285,13 @@ class MainActivity : Activity() {
     private fun resizePanelsForDisplay() {
         val widthDp = (resources.displayMetrics.widthPixels / resources.displayMetrics.density).toInt()
         val heightDp = (resources.displayMetrics.heightPixels / resources.displayMetrics.density).toInt()
-        val horizontalMargin = 24
-        val verticalMargin = 96
+        val horizontalMargin = 28
+        val verticalMargin = 78
         startPanel.layoutParams = (startPanel.layoutParams as FrameLayout.LayoutParams).apply {
-            width = dp(minOf(700, (widthDp - horizontalMargin * 2).coerceAtLeast(280)))
-            height = dp(minOf(570, (heightDp - verticalMargin).coerceAtLeast(300)))
+            width = dp(minOf(640, (widthDp - horizontalMargin * 2).coerceAtLeast(280)))
+            height = dp(minOf(620, (heightDp - verticalMargin).coerceAtLeast(300)))
+            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            bottomMargin = dp(56)
         }
         quickPanel.layoutParams = (quickPanel.layoutParams as FrameLayout.LayoutParams).apply {
             width = dp(minOf(360, (widthDp - horizontalMargin * 2).coerceAtLeast(260)))
@@ -309,16 +308,21 @@ class MainActivity : Activity() {
 
     private fun buildStartPanel() {
         startPanel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; setPadding(dp(24), dp(20), dp(24), dp(16))
-            background = rounded(0xF21D2636.toInt(), 24); visibility = View.GONE; elevation = dp(18).toFloat()
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(26), dp(22), dp(26), dp(18))
+            background = rounded(0xF22B2B2B.toInt(), 8)
+            visibility = View.GONE
+            elevation = dp(22).toFloat()
         }
-        startPanel.addView(TextView(this).apply {
-            text = "Start"; textSize = 23f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
-        })
         search = EditText(this).apply {
-            hint = "Cari aplikasi"; textSize = 16f; isSingleLine = true; imeOptions = EditorInfo.IME_ACTION_SEARCH
-            setTextColor(Color.WHITE); setHintTextColor(0xFF9BAAC0.toInt())
-            background = rounded(0xFF303B50.toInt(), 14); setPadding(dp(14), 0, dp(14), 0)
+            hint = "Cari aplikasi, pengaturan, dan dokumen"
+            textSize = 14f
+            isSingleLine = true
+            imeOptions = EditorInfo.IME_ACTION_SEARCH
+            setTextColor(Color.WHITE)
+            setHintTextColor(0xFFB7B7B7.toInt())
+            background = rounded(0xFF3A3A3A.toInt(), 5)
+            setPadding(dp(16), 0, dp(16), 0)
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { renderStart(s?.toString().orEmpty()) }
@@ -331,16 +335,24 @@ class MainActivity : Activity() {
                 } else false
             }
         }
-        startPanel.addView(search, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(12); bottomMargin = dp(10) })
+        startPanel.addView(search, LinearLayout.LayoutParams(-1, dp(42)).apply { bottomMargin = dp(16) })
         startContent = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         startPanel.addView(ScrollView(this).apply { addView(startContent) }, LinearLayout.LayoutParams(-1, 0, 1f))
-        val footer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val footer = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(8), dp(4), dp(4), dp(2))
+            background = rounded(0xFF353535.toInt(), 5)
+        }
         footer.addView(TextView(this).apply {
-            text = "iOWindows TV"; textSize = 12f; setTextColor(0xFFB8C5D8.toInt())
+            text = "●   iOWindows TV"
+            textSize = 12f
+            setTextColor(Color.WHITE)
         }, LinearLayout.LayoutParams(0, dp(42), 1f))
-        footer.addView(taskButton("⏻", "Menu daya") { showPowerMenu() }, LinearLayout.LayoutParams(dp(48), dp(42)))
-        startPanel.addView(footer)
-        root.addView(startPanel, FrameLayout.LayoutParams(dp(700), dp(570), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(88) })
+        footer.addView(taskButton("⏻", "Menu daya") { showPowerMenu() },
+            LinearLayout.LayoutParams(dp(44), dp(42)))
+        startPanel.addView(footer, LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(12) })
+        root.addView(startPanel, FrameLayout.LayoutParams(dp(640), dp(620), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(56) })
     }
 
     private fun buildQuickPanel() {
@@ -499,14 +511,53 @@ class MainActivity : Activity() {
     }
 
     private fun renderHome() {
-        appGrid.columnCount = homeGridColumnCount()
+        appGrid.columnCount = 2
         appGrid.removeAllViews()
         val favorites = pinned.mapNotNull { pkg -> apps.firstOrNull { it.pkg == pkg } }
-        val shown = (if (favorites.isEmpty()) apps else favorites).take(12)
-        shown.forEach { appGrid.addView(appTile(it, 148)) }
+        val shown = (if (favorites.isEmpty()) apps else favorites).take(18)
+        shown.forEach { appGrid.addView(desktopAppTile(it)) }
         if (shown.isEmpty()) appGrid.addView(TextView(this).apply {
-            text = "Aplikasi TV belum ditemukan"; textSize = 16f; setTextColor(Color.WHITE)
+            text = "Tidak ada aplikasi"
+            textSize = 10f
+            setTextColor(Color.WHITE)
         })
+    }
+
+    private fun desktopAppTile(app: AppEntry): View {
+        val tile = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            isFocusable = true
+            isClickable = true
+            setPadding(dp(3), dp(5), dp(3), dp(5))
+            background = null
+            setOnClickListener { launchApp(app.pkg) }
+            setOnLongClickListener { showAppActions(app); true }
+            setOnFocusChangeListener { view, focused ->
+                view.background = if (focused) rounded(0x554A90C2, 3) else null
+                view.scaleX = if (focused) 1.04f else 1f
+                view.scaleY = if (focused) 1.04f else 1f
+            }
+        }
+        tile.addView(ImageView(this).apply {
+            setImageDrawable(app.icon)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+        }, LinearLayout.LayoutParams(dp(38), dp(38)))
+        tile.addView(TextView(this).apply {
+            text = app.label
+            textSize = 9f
+            maxLines = 2
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            setShadowLayer(2f, 1f, 1f, Color.BLACK)
+            setPadding(0, dp(3), 0, 0)
+        }, LinearLayout.LayoutParams(dp(88), dp(30)))
+        tile.layoutParams = GridLayout.LayoutParams().apply {
+            width = dp(96)
+            height = dp(88)
+            setMargins(dp(1), dp(1), dp(1), dp(1))
+        }
+        return tile
     }
 
     private fun renderStart(query: String) {
@@ -516,18 +567,18 @@ class MainActivity : Activity() {
         val found = apps.filter { matchingLabels.contains(it.label) }
         if (query.isBlank()) {
             startContent.addView(section("Disematkan"))
-            val favGrid = GridLayout(this).apply { columnCount = 5 }
+            val favGrid = GridLayout(this).apply { columnCount = 6 }
             val favorites = pinned.mapNotNull { pkg -> found.firstOrNull { it.pkg == pkg } }
             if (favorites.isEmpty()) favGrid.addView(TextView(this).apply {
                 text = "Tekan lama aplikasi untuk menyematkannya."; textSize = 12f
                 setTextColor(0xFFB8C5D8.toInt()); setPadding(dp(8), dp(12), 0, dp(12))
             }, GridLayout.LayoutParams().apply { width = dp(610); height = dp(50) })
-            else favorites.forEach { favGrid.addView(appTile(it, 116)) }
+            else favorites.take(18).forEach { favGrid.addView(appTile(it, 88)) }
             startContent.addView(favGrid)
             startContent.addView(section("Direkomendasikan"))
-            val recentGrid = GridLayout(this).apply { columnCount = 5 }
+            val recentGrid = GridLayout(this).apply { columnCount = 3 }
             val recentApps = recent.toList().asReversed().mapNotNull { pkg -> apps.firstOrNull { it.pkg == pkg } }.take(5)
-            recentApps.forEach { recentGrid.addView(appTile(it, 116)) }
+            recentApps.forEach { recentGrid.addView(appTile(it, 88)) }
             if (recentApps.isEmpty()) startContent.addView(TextView(this).apply {
                 text = "Aplikasi yang baru dibuka muncul di sini."; textSize = 11f
                 setTextColor(0xFFB8C5D8.toInt())
@@ -564,7 +615,7 @@ class MainActivity : Activity() {
             text = app.label; textSize = 11f; maxLines = 2; gravity = Gravity.CENTER
             setTextColor(Color.WHITE); setPadding(0, dp(6), 0, 0)
         }, LinearLayout.LayoutParams(-1, -2))
-        tile.layoutParams = ViewGroup.LayoutParams(dp(width), dp(104))
+        tile.layoutParams = ViewGroup.LayoutParams(dp(width), dp(96))
         return tile
     }
 
