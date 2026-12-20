@@ -961,10 +961,9 @@ class MainActivity : Activity() {
         val lp = frame.layoutParams as? FrameLayout.LayoutParams ?: return
         movingDesktopWidgetOriginal = Pair(lp.leftMargin, lp.topMargin)
         movingDesktopWidgetId = id
-        frame.requestFocus()
-        frame.alpha = 1f
-        frame.background = rounded(0xCC315B82.toInt(), 12)
+        frame.foreground = focusSurface(0x22315B82, 12)
         frame.contentDescription = "Mode pindahkan $id. Gunakan tombol arah untuk menggeser, OK menyimpan, Back membatalkan."
+        frame.post { frame.requestFocus() }
         Toast.makeText(this, "Mode pindahkan: arah = geser, OK = simpan, Back = batal", Toast.LENGTH_LONG).show()
     }
 
@@ -997,7 +996,7 @@ class MainActivity : Activity() {
                     frame.layoutParams = it
                 }
             }
-            frame.background = null
+            frame.foreground = null
             frame.contentDescription = "$id. Tekan OK untuk pengaturan; pilih Mode Pindahkan untuk menggeser."
             frame.requestFocus()
         }
