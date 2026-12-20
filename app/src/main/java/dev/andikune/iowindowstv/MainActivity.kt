@@ -47,6 +47,8 @@ class MainActivity : Activity() {
     private lateinit var notificationAccessButton: TextView
     private lateinit var calendarMonthTitle: TextView
     private lateinit var calendarGrid: GridLayout
+    private lateinit var notificationDate: TextView
+    private lateinit var notificationYear: TextView
     private var calendarMonthOffset = 0
     private lateinit var search: EditText
     private lateinit var clock: TextView
@@ -82,6 +84,7 @@ class MainActivity : Activity() {
         override fun run() {
             if (::clock.isInitialized) clock.text = SimpleDateFormat("HH:mm\ndd MMM", Locale.getDefault()).format(Date())
             if (::desktopWidgets.isInitialized) renderDesktopWidgets()
+            updateNotificationDate()
             handler.postDelayed(this, 30_000L)
         }
     }
@@ -447,14 +450,15 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(16), dp(18), dp(14))
             background = panelSurface(0xF22B2D30.toInt(), 8); visibility = View.GONE; elevation = dp(24).toFloat()
         }
-        notificationPanel.addView(TextView(this).apply {
-            text = SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(Date())
+        notificationDate = TextView(this).apply {
             textSize = 15f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
-        })
-        notificationPanel.addView(TextView(this).apply {
-            text = SimpleDateFormat("yyyy", Locale.getDefault()).format(Date())
+        }
+        notificationYear = TextView(this).apply {
             textSize = 11f; setTextColor(0xFFCDCDCD.toInt()); setPadding(0, dp(2), 0, dp(8))
-        })
+        }
+        notificationPanel.addView(notificationDate)
+        notificationPanel.addView(notificationYear)
+        updateNotificationDate()
         notificationPanel.addView(buildCalendar())
         val notificationHeader = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -478,6 +482,13 @@ class MainActivity : Activity() {
             rightMargin = dp(90); bottomMargin = dp(88)
         })
         refreshNotifications()
+    }
+
+    private fun updateNotificationDate() {
+        if (!::notificationDate.isInitialized || !::notificationYear.isInitialized) return
+        val now = Date()
+        notificationDate.text = SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(now)
+        notificationYear.text = SimpleDateFormat("yyyy", Locale.getDefault()).format(now)
     }
 
     private fun buildCalendar(): View {
@@ -1137,6 +1148,8 @@ class MainActivity : Activity() {
             1 -> { search.setText(""); renderStart(""); search.requestFocus() }
             2 -> quickPanel.getChildAt(1)?.requestFocus()
             3 -> {
+                updateNotificationDate()
+                renderCalendarMonth()
                 refreshNotifications()
                 handler.removeCallbacks(notificationRefreshTask)
                 handler.postDelayed(notificationRefreshTask, 3_000L)
