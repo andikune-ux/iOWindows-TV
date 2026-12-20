@@ -709,8 +709,14 @@ class MainActivity : Activity() {
         }.apply { textSize = scaledSp(12f); setTextColor(Color.WHITE) }
         notificationPanel.addView(notificationAccessButton, LinearLayout.LayoutParams(-1, dp(42)))
         updateNotificationAccessButton()
-        root.addView(notificationPanel, FrameLayout.LayoutParams(dp(390), dp(570), Gravity.BOTTOM or Gravity.END).apply {
-            rightMargin = dp(90); bottomMargin = dp(88)
+        val panelSize = LauncherPanelLayout.notificationCenter
+        root.addView(notificationPanel, FrameLayout.LayoutParams(
+            dp(panelSize.widthDp),
+            dp(panelSize.heightDp),
+            Gravity.BOTTOM or Gravity.END
+        ).apply {
+            rightMargin = dp(panelSize.rightMarginDp)
+            bottomMargin = dp(panelSize.bottomMarginDp)
         })
         refreshNotifications()
     }
