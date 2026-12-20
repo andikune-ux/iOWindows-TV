@@ -514,7 +514,13 @@ class MainActivity : Activity() {
             })
             setOnEditorActionListener { _, action, _ ->
                 if (action == EditorInfo.IME_ACTION_SEARCH || action == EditorInfo.IME_ACTION_DONE) {
-                    apps.firstOrNull { it.label.contains(text.toString(), true) }?.let { launchApp(it.pkg) }
+                    val query = text.toString().trim()
+                    val app = apps.firstOrNull { it.label.contains(query, true) }
+                    if (app != null) launchApp(app.pkg) else {
+                        val action = startSearchActions(query).firstOrNull()
+                        if (action != null) openSystemAction(action.second)
+                        else Toast.makeText(this@MainActivity, "Tidak ada hasil yang cocok", Toast.LENGTH_SHORT).show()
+                    }
                     true
                 } else false
             }
@@ -547,6 +553,13 @@ class MainActivity : Activity() {
         val footer = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(10), dp(3), dp(5), dp(3)); background = rounded(0xFF353535.toInt(), 4)
+        }
+        footer.isFocusable = true
+        footer.isClickable = true
+        footer.contentDescription = "Buka pengaturan dan informasi iOWindows TV"
+        footer.setOnClickListener { showLauncherSettings() }
+        footer.setOnFocusChangeListener { view, focused ->
+            view.background = rounded(if (focused) 0xFF4A5665.toInt() else 0xFF353535.toInt(), 4)
         }
         footer.addView(ImageView(this).apply {
             setImageResource(R.drawable.ic_start_user)
@@ -904,6 +917,11 @@ class MainActivity : Activity() {
                 addView(section("Direkomendasikan"), LinearLayout.LayoutParams(0, dp(36), 1f))
                 addView(TextView(this@MainActivity).apply {
                     text = "Lainnya  ›"; textSize = 10f; setTextColor(0xFFE0E0E0.toInt()); gravity = Gravity.CENTER
+                    isFocusable = true; isClickable = true
+                    setOnClickListener { showRecentApps() }
+                    setOnFocusChangeListener { view, focused ->
+                        view.background = if (focused) focusSurface(0xFF45494F.toInt(), 6) else null
+                    }
                 }, LinearLayout.LayoutParams(-2, dp(32)))
             }
             startContent.addView(recommendedHeading)
@@ -918,9 +936,49 @@ class MainActivity : Activity() {
         } else startContent.addView(section("Hasil pencarian"))
         val all = GridLayout(this).apply { columnCount = 5 }
         found.forEach { all.addView(appTile(it, 116)) }
-        if (found.isEmpty()) startContent.addView(TextView(this).apply {
-            text = "Tidak ada aplikasi yang cocok."; textSize = 13f; setTextColor(Color.WHITE)
-        }) else startContent.addView(all)
+        if (query.isNotBlank()) {
+            val actions = startSearchActions(query)
+            if (actions.isNotEmpty()) {
+                startContent.addView(section("Pengaturan dan tindakan"))
+                actions.forEach { (label, action) ->
+                    val row = TextView(this).apply {
+                        text = "⚙  $label  ›"
+                        textSize = 12f
+                        setTextColor(Color.WHITE)
+                        gravity = Gravity.CENTER_VERTICAL
+                        setPadding(dp(12), 0, dp(12), 0)
+                        background = rounded(0xFF3A3D42.toInt(), 6)
+                        isFocusable = true
+                        isClickable = true
+                        setOnClickListener { openSystemAction(action) }
+                        setOnFocusChangeListener { view, focused ->
+                            view.background = rounded(if (focused) 0xFF505B69.toInt() else 0xFF3A3D42.toInt(), 6)
+                        }
+                    }
+                    startContent.addView(row, LinearLayout.LayoutParams(-1, dp(42)).apply { bottomMargin = dp(4) })
+                }
+            }
+        }
+        if (found.isNotEmpty()) startContent.addView(all)
+        if (found.isEmpty() && (query.isBlank() || startSearchActions(query).isEmpty())) startContent.addView(TextView(this).apply {
+            text = "Tidak ada aplikasi atau pengaturan yang cocok."; textSize = 13f; setTextColor(Color.WHITE)
+        })
+    }
+
+    private fun startSearchActions(query: String): List<Pair<String, String>> {
+        if (query.isBlank()) return emptyList()
+        val actions = listOf(
+            "Pengaturan Android" to Settings.ACTION_SETTINGS,
+            "Wi-Fi" to Settings.ACTION_WIFI_SETTINGS,
+            "Bluetooth" to Settings.ACTION_BLUETOOTH_SETTINGS,
+            "Tampilan dan resolusi" to Settings.ACTION_DISPLAY_SETTINGS,
+            "Suara" to Settings.ACTION_SOUND_SETTINGS,
+            "Aksesibilitas" to Settings.ACTION_ACCESSIBILITY_SETTINGS,
+            "Aplikasi terpasang" to Settings.ACTION_APPLICATION_SETTINGS,
+            "Baterai dan daya" to Settings.ACTION_BATTERY_SAVER_SETTINGS,
+            "Akses notifikasi" to Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS
+        )
+        return actions.filter { it.first.contains(query, ignoreCase = true) }
     }
 
     private fun section(value: String) = TextView(this).apply {
@@ -1210,7 +1268,8 @@ class MainActivity : Activity() {
                 isFocusable = true
                 isClickable = true
                 contentDescription = "$id, ukuran ${arrayOf("kecil", "sedang", "besar")[widgetSize]}. Tekan untuk pengaturan widget."
-                // Gesture sentuh ditangani pada kartu agar seluruh permukaan widget dapat digeser.
+                // Gesture sentuh ditangani pada kartu; klik D-pad/OK memakai aksi yang sama.
+                setOnClickListener { if (movingDesktopWidgetId == null) showDesktopWidgetActions(id) }
                 var touchStartX = 0f
                 var touchStartY = 0f
                 var widgetStartX = 0f
@@ -1252,7 +1311,7 @@ class MainActivity : Activity() {
                                 frame.foreground = null
                                 Toast.makeText(context, "Posisi widget disimpan", Toast.LENGTH_SHORT).show()
                             } else if (movingDesktopWidgetId == null) {
-                                showDesktopWidgetActions(id)
+                                performClick()
                             }
                             true
                         }
@@ -1343,18 +1402,20 @@ class MainActivity : Activity() {
                             val start = handle.tag as? FloatArray
                             if (start != null) {
                                 val density = resources.displayMetrics.density
-                                val dx = ((event.rawX - start[0]) / density).toInt()
-                                val dy = ((event.rawY - start[1]) / density).toInt()
+                                val cancelled = event.actionMasked == android.view.MotionEvent.ACTION_CANCEL
+                                val dx = if (cancelled) 0 else ((event.rawX - start[0]) / density).toInt()
+                                val dy = if (cancelled) 0 else ((event.rawY - start[1]) / density).toInt()
                                 val maxWidth = ((root.width / density) * 0.48f).toInt().coerceAtLeast(180).coerceAtMost(390)
                                 val width = (start[2].toInt() + dx).coerceIn(180, maxWidth)
                                 val height = (start[3].toInt() + dy).coerceIn(76, 300)
-                                prefs.edit().putInt("desktop_widget_width_$id", width)
-                                    .putInt("desktop_widget_height_$id", height).apply()
                                 frame.layoutParams = (frame.layoutParams as FrameLayout.LayoutParams).apply {
                                     this.width = dp(width)
                                     this.height = dp(height)
                                 }
+                                if (!cancelled) prefs.edit().putInt("desktop_widget_width_$id", width)
+                                    .putInt("desktop_widget_height_$id", height).apply()
                                 frame.requestLayout()
+                                handle.tag = null
                             }
                             true
                         }
