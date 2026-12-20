@@ -14,7 +14,7 @@ internal data class LauncherAppEntry(
 /** Pure catalog operations shared by app discovery and Start Menu search. */
 internal object LauncherAppCatalog {
     fun sorted(entries: List<LauncherAppEntry>, locale: Locale): List<LauncherAppEntry> =
-        entries.sortedWith(compareBy(locale) { it.label.lowercase(locale) })
+        entries.sortedWith(compareBy<LauncherAppEntry> { it.label.lowercase(locale) })
 
     fun matching(entries: List<LauncherAppEntry>, query: String): List<LauncherAppEntry> {
         val normalized = query.trim()
