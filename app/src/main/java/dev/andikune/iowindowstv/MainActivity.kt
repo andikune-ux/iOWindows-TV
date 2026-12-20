@@ -936,6 +936,55 @@ class MainActivity : Activity() {
         }.getOrDefault(DesktopWidgetCatalog.defaults)
     }
 
+    private fun saveDesktopWidgetOrder(ids: List<String>) {
+        val clean = DesktopWidgetCatalog.sanitize(ids)
+        prefs.edit().putString("desktop_widgets", JSONArray().apply {
+            clean.forEach { put(it) }
+        }.toString()).apply()
+    }
+
+    private fun moveDesktopWidget(id: String, offset: Int) {
+        val ordered = selectedDesktopWidgets().toMutableList()
+        val index = ordered.indexOf(id)
+        val target = index + offset
+        if (index < 0 || target !in ordered.indices) return
+        val item = ordered.removeAt(index)
+        ordered.add(target, item)
+        saveDesktopWidgetOrder(ordered)
+        renderDesktopWidgets()
+    }
+
+    private fun changeDesktopWidgetSize(id: String, delta: Int) {
+        val key = "desktop_widget_size_$id"
+        val size = (prefs.getInt(key, 1) + delta).coerceIn(0, 2)
+        prefs.edit().putInt(key, size).apply()
+        renderDesktopWidgets()
+    }
+
+    private fun showDesktopWidgetActions(id: String) {
+        val order = selectedDesktopWidgets()
+        val size = prefs.getInt("desktop_widget_size_$id", 1).coerceIn(0, 2)
+        val sizeLabel = arrayOf("Kecil", "Sedang", "Besar")[size]
+        val actions = arrayOf(
+            "Pindahkan ke atas",
+            "Pindahkan ke bawah",
+            "Perkecil ukuran",
+            "Perbesar ukuran",
+            "Ukuran saat ini: $sizeLabel",
+            "Nonaktifkan widget"
+        )
+        AlertDialog.Builder(this).setTitle(DesktopWidgetCatalog.items.first { it.id == id }.label)
+            .setItems(actions) { _, which ->
+                when (which) {
+                    0 -> moveDesktopWidget(id, -1)
+                    1 -> moveDesktopWidget(id, 1)
+                    2 -> changeDesktopWidgetSize(id, -1)
+                    3 -> changeDesktopWidgetSize(id, 1)
+                    5 -> saveDesktopWidgetOrder(order.filterNot { it == id }).also { renderDesktopWidgets() }
+                }
+            }.show()
+    }
+
     private fun showWidgetSettings() {
         val widgets = DesktopWidgetCatalog.items
         val selected = selectedDesktopWidgets().toMutableSet()
@@ -1022,9 +1071,10 @@ class MainActivity : Activity() {
             .create()
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val ordered = widgets.map { it.id }.filter { it in selected }
-                val json = JSONArray().apply { ordered.forEach { put(it) } }
-                prefs.edit().putString("desktop_widgets", json.toString()).apply()
+                val previousOrder = selectedDesktopWidgets()
+                val ordered = previousOrder.filter { it in selected } +
+                    widgets.map { it.id }.filter { it in selected && it !in previousOrder }
+                saveDesktopWidgetOrder(ordered)
                 renderDesktopWidgets()
                 dialog.dismiss()
             }
@@ -1036,11 +1086,49 @@ class MainActivity : Activity() {
         if (!::desktopWidgets.isInitialized) return
         desktopWidgets.removeAllViews()
         selectedDesktopWidgets().forEach { id ->
+            val widgetSize = prefs.getInt("desktop_widget_size_$id", 1).coerceIn(0, 2)
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(14), dp(11), dp(14), dp(11))
                 background = panelSurface(0xD92A3039.toInt(), 12)
                 isFocusable = true
+                isClickable = true
+                contentDescription = "$id, ukuran ${arrayOf("kecil", "sedang", "besar")[widgetSize]}. Tekan untuk mengatur; tekan lama lalu geser untuk memindahkan."
+                setOnClickListener { showDesktopWidgetActions(id) }
+                setOnLongClickListener {
+                    val clip = android.content.ClipData.newPlainText("desktop-widget", id)
+                    @Suppress("DEPRECATION")
+                    startDrag(clip, View.DragShadowBuilder(this), id, 0)
+                }
+                setOnDragListener { target, event ->
+                    when (event.action) {
+                        android.view.DragEvent.ACTION_DRAG_STARTED -> event.clipDescription?.hasMimeType("text/plain") == true
+                        android.view.DragEvent.ACTION_DRAG_ENTERED -> {
+                            target.alpha = 0.65f
+                            true
+                        }
+                        android.view.DragEvent.ACTION_DRAG_EXITED -> {
+                            target.alpha = 1f
+                            true
+                        }
+                        android.view.DragEvent.ACTION_DROP -> {
+                            val draggedId = event.clipData?.getItemAt(0)?.text?.toString().orEmpty()
+                            val order = selectedDesktopWidgets().toMutableList()
+                            if (draggedId in order && id in order && draggedId != id) {
+                                order.remove(draggedId)
+                                order.add(order.indexOf(id).coerceAtLeast(0), draggedId)
+                                saveDesktopWidgetOrder(order)
+                                renderDesktopWidgets()
+                            }
+                            true
+                        }
+                        android.view.DragEvent.ACTION_DRAG_ENDED -> {
+                            target.alpha = 1f
+                            true
+                        }
+                        else -> true
+                    }
+                }
                 setOnFocusChangeListener { v, focused ->
                     v.alpha = if (focused) 1f else 0.94f
                     v.scaleX = if (focused) 1.015f else 1f
@@ -1074,14 +1162,14 @@ class MainActivity : Activity() {
                 else -> ""
             }
             card.addView(TextView(this).apply {
-                text = detail; textSize = 11f; setTextColor(0xFFD8DEE8.toInt())
+                text = detail
+                textSize = when (widgetSize) { 0 -> 9f; 2 -> 13f; else -> 11f }
+                setTextColor(0xFFD8DEE8.toInt())
+                maxLines = if (widgetSize == 0) 1 else 3
                 setPadding(0, dp(6), 0, 0)
             })
-            if (id == "settings") {
-                card.isClickable = true
-                card.setOnClickListener { togglePanel(2) }
-            }
-            desktopWidgets.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+            val height = when (widgetSize) { 0 -> 76; 2 -> 132; else -> 104 }
+            desktopWidgets.addView(card, LinearLayout.LayoutParams(-1, dp(height)).apply { bottomMargin = dp(8) })
         }
     }
 
