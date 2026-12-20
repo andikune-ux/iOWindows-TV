@@ -252,7 +252,7 @@ class MainActivity : Activity() {
             isFocusable = true
             setOnClickListener { togglePanel(3) }
             setOnFocusChangeListener { v, focused ->
-                v.background = if (focused) rounded(0xFF3A3D42.toInt(), 7) else null
+                v.background = if (focused) focusSurface(0xFF34383E.toInt(), 7) else null
             }
         }
         systemTray.addView(clock, LinearLayout.LayoutParams(dp(82), -1))
@@ -541,7 +541,8 @@ class MainActivity : Activity() {
                 isFocusable = true; isClickable = true
                 setOnClickListener { if (label == "Bluetooth") handleBluetoothTileClick(action) else openSystemAction(action) }
                 setOnFocusChangeListener { v, focused ->
-                    v.background = rounded(if (focused) 0xFF626262.toInt() else if (label == "Wi-Fi" && wifiIsConnected() || label == "Bluetooth" && bluetoothConnectionLabel() == "Bluetooth aktif") 0xFF0067C0.toInt() else if (selected) 0xFF0067C0.toInt() else 0xFF4A4A4A.toInt(), 5)
+                    val fill = if (focused) 0xFF50565E.toInt() else if (label == "Wi-Fi" && wifiIsConnected() || label == "Bluetooth" && bluetoothConnectionLabel() == "Bluetooth aktif") 0xFF0067C0.toInt() else if (selected) 0xFF0067C0.toInt() else 0xFF4A4A4A.toInt()
+                    v.background = if (focused) focusSurface(fill, 5) else rounded(fill, 5)
                 }
             }
             cell.addView(ImageView(this).apply {
@@ -1455,7 +1456,7 @@ class MainActivity : Activity() {
         isClickable = true
         setOnClickListener { action() }
         setOnFocusChangeListener { v, focused ->
-            v.background = if (focused) rounded(0xFF34383E.toInt(), 8) else null
+            v.background = if (focused) focusSurface(0xFF34383E.toInt(), 8) else null
         }
     }
 
@@ -1644,6 +1645,12 @@ class MainActivity : Activity() {
 
     private fun rounded(color: Int, radius: Int) = GradientDrawable().apply {
         setColor(color); cornerRadius = dp(radius).toFloat()
+    }
+
+    private fun focusSurface(color: Int, radius: Int) = GradientDrawable().apply {
+        setColor(color)
+        cornerRadius = dp(radius).toFloat()
+        setStroke(dp(2), 0xFF60AFFF.toInt())
     }
 
     private fun panelSurface(color: Int, radius: Int) = GradientDrawable(
