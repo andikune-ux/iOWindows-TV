@@ -87,7 +87,6 @@ class MainActivity : Activity() {
     private var movingDesktopWidgetOriginal = Pair(0, 0)
     private var panelAnimationGeneration = 0
     private var wallpaper = 0
-    private var defaultWallpaperBitmap: android.graphics.Bitmap? = null
     private var uiScale = 1f
     private var customWallpaperUri: Uri? = null
     private val wallpaperPickerRequest = 4102
@@ -1533,29 +1532,7 @@ class MainActivity : Activity() {
     }
 
     private fun wallpaperBackground(): android.graphics.drawable.Drawable {
-        if (wallpaper == 0) {
-            val bitmap = defaultWallpaperBitmap ?: runCatching {
-                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                assets.open("windows11/wallpaper-bloom.jpg").use {
-                    BitmapFactory.decodeStream(it, null, bounds)
-                }
-                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
-                var sample = 1
-                while (bounds.outWidth / sample > 1920 || bounds.outHeight / sample > 1200) sample *= 2
-                val options = BitmapFactory.Options().apply { inSampleSize = sample }
-                assets.open("windows11/wallpaper-bloom.jpg").use {
-                    BitmapFactory.decodeStream(it, null, options)
-                }
-            }.getOrNull()
-            if (bitmap != null) {
-                defaultWallpaperBitmap = bitmap
-                return BitmapDrawable(resources, bitmap).apply { gravity = Gravity.FILL }
-            }
-        }
-        return GradientDrawable(
-            GradientDrawable.Orientation.TL_BR,
-            intArrayOf(0xFF183E63.toInt(), 0xFF10131D.toInt(), 0xFF20243D.toInt())
-        )
+        return WallpaperAssetLoader.defaultBackground(this)
     }
 
     private fun showWallpapers() {
@@ -1610,19 +1587,7 @@ class MainActivity : Activity() {
     private fun applyCustomWallpaper() {
         val uri = customWallpaperUri ?: return
         try {
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            val boundsStream = contentResolver.openInputStream(uri)
-                ?: throw IllegalStateException("Stream wallpaper tidak tersedia")
-            boundsStream.use { BitmapFactory.decodeStream(it, null, bounds) }
-            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
-                throw IllegalStateException("Berkas wallpaper tidak valid")
-            }
-            val options = BitmapFactory.Options()
-            var sample = 1
-            while (bounds.outWidth / sample > 1920 || bounds.outHeight / sample > 1080) sample *= 2
-            options.inSampleSize = sample
-            val bitmap = contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) } ?: return
-            root.background = BitmapDrawable(resources, bitmap).apply { gravity = Gravity.FILL }
+            root.background = WallpaperAssetLoader.loadCustom(this, uri)
         } catch (_: Exception) {
             customWallpaperUri = null
             prefs.edit().remove("custom_wallpaper_uri").apply()
