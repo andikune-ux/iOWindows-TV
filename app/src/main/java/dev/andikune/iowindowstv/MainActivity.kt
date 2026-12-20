@@ -109,22 +109,6 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun clockWidgetText(template: Int, date: Date = Date()): String {
-        val locale = Locale("id", "ID")
-        val dateLong = SimpleDateFormat("EEEE, d MMMM yyyy", locale).format(date)
-        val dateShort = SimpleDateFormat("EEE, d MMM yyyy", locale).format(date)
-        val time24 = SimpleDateFormat("HH:mm:ss", locale).format(date)
-        val timeShort = SimpleDateFormat("HH:mm", locale).format(date)
-        return when (template.coerceIn(0, 5)) {
-            0 -> timeShort
-            1 -> "$dateLong\n$time24"
-            2 -> "$dateLong\n$timeShort"
-            3 -> "$time24\n$dateLong"
-            4 -> "$dateShort · $timeShort"
-            else -> SimpleDateFormat("hh:mm:ss a", locale).format(date) + "\n" + dateLong
-        }
-    }
-
     private fun updateDesktopClockWidgets() {
         if (!::desktopWidgets.isInitialized) return
         for (index in 0 until desktopWidgets.childCount) {
@@ -133,7 +117,7 @@ class MainActivity : Activity() {
             for (childIndex in 0 until card.childCount) {
                 val row = card.getChildAt(childIndex) as? TextView ?: continue
                 when (row.tag) {
-                    "clock-widget-value" -> row.text = clockWidgetText(prefs.getInt("desktop_widget_clock_template", 0))
+                    "clock-widget-value" -> row.text = DesktopWidgetFormatter.clockText(prefs.getInt("desktop_widget_clock_template", 0))
                     "calendar-widget-value" -> row.text = SimpleDateFormat("EEEE, d MMMM yyyy", Locale.getDefault()).format(Date())
                 }
             }
@@ -480,35 +464,6 @@ class MainActivity : Activity() {
             }
         }
         dialog.show()
-    }
-
-    private fun windowsTaskbarIcon(fileName: String): android.graphics.drawable.Drawable? {
-        if (taskbarIconCache.containsKey(fileName)) return taskbarIconCache[fileName]
-        val drawable = runCatching {
-            val bytes = assets.open("windows11/$fileName.ico").use { it.readBytes() }
-            fun u16(offset: Int): Int =
-                (bytes[offset].toInt() and 0xff) or ((bytes[offset + 1].toInt() and 0xff) shl 8)
-            fun u32(offset: Int): Long =
-                (u16(offset).toLong() and 0xffffL) or ((u16(offset + 2).toLong() and 0xffffL) shl 16)
-            if (bytes.size < 22 || u16(0) != 0 || u16(2) != 1) return@runCatching null
-            val count = u16(4).coerceAtMost((bytes.size - 6) / 16)
-            val frames = (0 until count).map { index ->
-                val offset = 6 + index * 16
-                val width = (bytes[offset].toInt() and 0xff).let { if (it == 0) 256 else it }
-                val height = (bytes[offset + 1].toInt() and 0xff).let { if (it == 0) 256 else it }
-                Triple(width * height, u32(offset + 8), u32(offset + 12))
-            }.sortedByDescending { it.first }
-            val bitmap = frames.firstNotNullOfOrNull { frame ->
-                val start = frame.third
-                val length = frame.second
-                if (start > Int.MAX_VALUE || length > Int.MAX_VALUE ||
-                    start + length > bytes.size || length <= 0L
-                ) null else BitmapFactory.decodeByteArray(bytes, start.toInt(), length.toInt())
-            }
-            bitmap?.let { BitmapDrawable(resources, it) }
-        }.getOrNull()
-        taskbarIconCache[fileName] = drawable
-        return drawable
     }
 
     private fun resizePanelsForDisplay() {
@@ -1444,7 +1399,7 @@ class MainActivity : Activity() {
                 })
             })
             val detail = when (id) {
-                "clock" -> clockWidgetText(prefs.getInt("desktop_widget_clock_template", 0))
+                "clock" -> DesktopWidgetFormatter.clockText(prefs.getInt("desktop_widget_clock_template", 0))
                 "calendar" -> SimpleDateFormat("EEEE, d MMMM yyyy", Locale.getDefault()).format(Date())
                 "device" -> "Android ${Build.VERSION.RELEASE} · API ${Build.VERSION.SDK_INT}\n${Build.MODEL}"
                 "settings" -> "Wi-Fi · Bluetooth · Tampilan · Suara"
@@ -1971,7 +1926,7 @@ class MainActivity : Activity() {
         textSize = scaledSp(20f)
         gravity = Gravity.CENTER
         setTextColor(0xFFF3F3F3.toInt())
-        val icon = assetName?.let { windowsTaskbarIcon(it) }
+        val icon = assetName?.let { WindowsTaskbarIcon.load(this, it) }
         if (icon != null) {
             val iconSize = dp(27)
             icon.setBounds(0, 0, iconSize, iconSize)
