@@ -11,57 +11,59 @@ permissions:
   actions: read
   contents: write
 
+# Setiap CI sukses diproses satu per satu agar setiap build memiliki Release sendiri.
 concurrency:
-  group: iowindows-tv-release-main
+  group: iowindows-tv-release-publisher
   cancel-in-progress: false
 
 jobs:
   publish:
-    name: Publikasikan APK Release tervalidasi
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    name: Publikasikan setiap CI sukses ke halaman Releases
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event != 'pull_request')
     runs-on: ubuntu-latest
     steps:
-      - name: Pilih hasil CI sukses untuk commit main terbaru
+      - name: Tentukan run CI sumber
         id: source
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_RUN_ID: ${{ github.event.workflow_run.id }}
         shell: bash
         run: |
           set -euo pipefail
-          CURRENT_MAIN_SHA="$(gh api "repos/$REPOSITORY/git/ref/heads/main" --jq '.object.sha')"
-          RUNS_JSON="$(gh api "repos/$REPOSITORY/actions/workflows/ci.yml/runs?branch=main&status=success&per_page=50")"
-          SOURCE_RUN_ID="$(jq -r --arg sha "$CURRENT_MAIN_SHA" '[.workflow_runs[] | select(.head_sha == $sha and .conclusion == "success")] | first | .id // empty' <<< "$RUNS_JSON")"
-          if [ -z "$SOURCE_RUN_ID" ]; then
-            echo "::notice::CI untuk commit main terbaru belum selesai atau belum sukses. Publikasi menunggu event CI berikutnya."
-            echo "available=false" >> "$GITHUB_OUTPUT"
-            exit 0
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            RUN_ID="$(gh api "repos/$REPOSITORY/actions/workflows/ci.yml/runs?branch=main&status=success&per_page=50" --jq '[.workflow_runs[] | select(.conclusion == "success" and .event != "pull_request")] | first | .id // empty')"
+          else
+            RUN_ID="$EVENT_RUN_ID"
+          fi
+          if [ -z "$RUN_ID" ]; then
+            echo "::error::Tidak ditemukan CI sukses untuk diterbitkan."
+            exit 1
           fi
 
-          SOURCE_RUN="$(jq -c --argjson id "$SOURCE_RUN_ID" '.workflow_runs[] | select(.id == $id)' <<< "$RUNS_JSON")"
-          SOURCE_RUN_NUMBER="$(jq -r '.run_number' <<< "$SOURCE_RUN")"
-          SOURCE_SHA="$(jq -r '.head_sha' <<< "$SOURCE_RUN")"
-          ARTIFACT_COUNT="$(gh api "repos/$REPOSITORY/actions/runs/$SOURCE_RUN_ID/artifacts" --jq '[.artifacts[] | select(.name == "iowindows-tv-release-signed" and .expired == false)] | length')"
-          if [ "$ARTIFACT_COUNT" -eq 0 ]; then
-            echo "::notice::APK release bertanda tangan tidak tersedia. Periksa empat secret signing permanen."
-            echo "available=false" >> "$GITHUB_OUTPUT"
-            exit 0
+          RUN="$(gh api "repos/$REPOSITORY/actions/runs/$RUN_ID")"
+          if [ "$(jq -r '.conclusion' <<< "$RUN")" != "success" ]; then
+            echo "::error::Run CI sumber tidak berstatus success."
+            exit 1
+          fi
+          if [ "$(jq -r '.event' <<< "$RUN")" = "pull_request" ]; then
+            echo "::error::Build dari pull request tidak boleh diterbitkan."
+            exit 1
           fi
 
-          echo "available=true" >> "$GITHUB_OUTPUT"
-          echo "run_id=$SOURCE_RUN_ID" >> "$GITHUB_OUTPUT"
-          echo "run_number=$SOURCE_RUN_NUMBER" >> "$GITHUB_OUTPUT"
-          echo "head_sha=$SOURCE_SHA" >> "$GITHUB_OUTPUT"
-          echo "commit=$SOURCE_SHA, CI run #$SOURCE_RUN_NUMBER dipilih untuk publikasi."
+          echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
+          echo "run_number=$(jq -r '.run_number' <<< "$RUN")" >> "$GITHUB_OUTPUT"
+          echo "head_sha=$(jq -r '.head_sha' <<< "$RUN")" >> "$GITHUB_OUTPUT"
+          echo "head_branch=$(jq -r '.head_branch' <<< "$RUN")" >> "$GITHUB_OUTPUT"
+          echo "CI sukses #$(jq -r '.run_number' <<< "$RUN") dipilih."
 
-      - name: Checkout commit yang lolos validasi
-        if: steps.source.outputs.available == 'true'
+      - name: Checkout commit hasil CI
         uses: actions/checkout@v4
         with:
           ref: ${{ steps.source.outputs.head_sha }}
 
-      - name: Unduh APK dari CI terbaru
-        if: steps.source.outputs.available == 'true'
+      - name: Unduh APK Release bertanda tangan dari CI terkait
         uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
@@ -70,8 +72,7 @@ jobs:
           name: iowindows-tv-release-signed
           path: release-assets
 
-      - name: Terbitkan Release terbaru
-        if: steps.source.outputs.available == 'true'
+      - name: Terbitkan build sebagai Release tersendiri
         env:
           GH_TOKEN: ${{ github.token }}
           HEAD_SHA: ${{ steps.source.outputs.head_sha }}
@@ -80,26 +81,37 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          CURRENT_MAIN_SHA="$(gh api "repos/$REPOSITORY/git/ref/heads/main" --jq '.object.sha')"
-          if [ "$CURRENT_MAIN_SHA" != "$HEAD_SHA" ]; then
-            echo "::notice::main berubah selama proses publikasi; APK lama tidak diterbitkan."
-            exit 0
-          fi
-
           VERSION="$(grep -E 'versionName[[:space:]]*=' app/build.gradle.kts | head -n1 | cut -d '"' -f2)"
           test -n "$VERSION"
           TAG="v${VERSION}-build.${RUN_NUMBER}"
           mapfile -d '' APKS < <(find release-assets -type f -name '*.apk' -print0 | sort -z)
-          test "${#APKS[@]}" -gt 0
+          if [ "${#APKS[@]}" -eq 0 ]; then
+            echo "::error::Artifact CI sukses tidak berisi APK Release."
+            exit 1
+          fi
+
           : > release-assets/SHA256SUMS.txt
           for APK in "${APKS[@]}"; do sha256sum "$APK" >> release-assets/SHA256SUMS.txt; done
 
+          # Setiap run sukses dibuat sebagai Release. Hanya build bernomor terbesar
+          # yang ditandai Latest agar event lama yang antre tidak menurunkan versi terbaru.
+          RELEASES="$(gh api "repos/$REPOSITORY/releases?per_page=100")"
+          MAX_BUILD="$(jq -r --arg prefix "v${VERSION}-build." '
+            [ .[] | .tag_name | select(startswith($prefix)) | ltrimstr($prefix) | select(test("^[0-9]+$")) | tonumber ]
+            | if length == 0 then 0 else max end
+          ' <<< "$RELEASES")"
+          if [ "$RUN_NUMBER" -ge "$MAX_BUILD" ]; then
+            LATEST_ARGS=(--latest)
+          else
+            LATEST_ARGS=(--latest=false)
+          fi
+
           TITLE="iOWindows TV ${VERSION} (Build #${RUN_NUMBER})"
-          NOTES="APK release iOWindows TV dari CI terbaru yang lolos Unit Test, Build, Android Lint, dan verifikasi tanda tangan. Commit: ${HEAD_SHA}."
+          NOTES="APK release iOWindows TV dari CI sukses #${RUN_NUMBER}. Commit: ${HEAD_SHA}. Unit Test, Build, dan Android Lint telah lolos pada run CI sumber."
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "${APKS[@]}" release-assets/SHA256SUMS.txt --clobber
-            gh release edit "$TAG" --title "$TITLE" --notes "$NOTES" --latest
+            gh release edit "$TAG" --title "$TITLE" --notes "$NOTES" "${LATEST_ARGS[@]}"
           else
             gh release create "$TAG" "${APKS[@]}" release-assets/SHA256SUMS.txt \
-              --target "$HEAD_SHA" --title "$TITLE" --latest --notes "$NOTES"
+              --target "$HEAD_SHA" --title "$TITLE" "${LATEST_ARGS[@]}" --notes "$NOTES"
           fi
