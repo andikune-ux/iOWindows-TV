@@ -22,6 +22,18 @@ class LauncherNotificationListener : NotificationListenerService() {
             }
         }
 
+        fun clearAllNotifications(): Boolean {
+            val service = connectedService ?: return false
+            return try {
+                service.cancelAllNotifications()
+                service.getSharedPreferences("launcher_notifications", MODE_PRIVATE)
+                    .edit().putString("items", "[]").apply()
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
+
     }
 
     override fun onListenerConnected() {
@@ -42,6 +54,18 @@ class LauncherNotificationListener : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         sbn?.let { storeNotification(it) }
+    }
+
+    override fun onNotificationRemoved(sbn: StatusBarNotification?) {
+        val key = sbn?.key ?: return
+        val prefs = getSharedPreferences("launcher_notifications", MODE_PRIVATE)
+        val old = readItems(prefs.getString("items", "[]"))
+        val next = JSONArray()
+        for (index in 0 until old.length()) {
+            val item = old.optJSONObject(index)
+            if (item == null || item.optString("key") != key) next.put(old.get(index))
+        }
+        prefs.edit().putString("items", next.toString()).apply()
     }
 
     private fun storeNotification(sbn: StatusBarNotification) {
