@@ -157,6 +157,18 @@ class LauncherConfigTest {
     }
 
     @Test
+    fun launcherPanelStateOpensSwitchesAndClosesPanels() {
+        assertEquals(LauncherPanelState.START, LauncherPanelState.toggle(LauncherPanelState.CLOSED, LauncherPanelState.START))
+        assertEquals(LauncherPanelState.QUICK_SETTINGS, LauncherPanelState.toggle(LauncherPanelState.START, LauncherPanelState.QUICK_SETTINGS))
+        assertEquals(LauncherPanelState.CLOSED, LauncherPanelState.toggle(LauncherPanelState.QUICK_SETTINGS, LauncherPanelState.QUICK_SETTINGS))
+    }
+
+    @Test
+    fun launcherPanelStateIgnoresUnknownPanelIds() {
+        assertEquals(LauncherPanelState.START, LauncherPanelState.toggle(LauncherPanelState.START, 99))
+    }
+
+    @Test
     fun startMenuSearchActionsIgnoreCaseAndTrimQuery() {
         val wifi = StartMenuSearchModel.matchingActions("  wi-fi ")
         assertEquals(1, wifi.size)
