@@ -1,6 +1,7 @@
 package dev.andikune.iowindowstv
 
 import android.app.Activity
+import android.bluetooth.BluetoothAdapter
 import android.app.role.RoleManager
 import android.app.AlertDialog
 import android.content.Intent
@@ -47,7 +48,9 @@ class MainActivity : Activity() {
     private lateinit var quickPanel: LinearLayout
     private lateinit var quickWifiStatus: TextView
     private lateinit var quickWifiTile: View
+    private lateinit var quickBluetoothStatus: TextView
     private lateinit var quickBatteryStatus: TextView
+    private val bluetoothPermissionRequest = 4103
     private lateinit var notificationPanel: LinearLayout
     private lateinit var notificationList: LinearLayout
     private lateinit var notificationAccessButton: TextView
@@ -534,7 +537,7 @@ class MainActivity : Activity() {
                 setPadding(dp(10), dp(7), dp(8), dp(6))
                 background = rounded(if (selected) 0xFF0067C0.toInt() else 0xFF4A4A4A.toInt(), 5)
                 isFocusable = true; isClickable = true
-                setOnClickListener { openSystemAction(action) }
+                setOnClickListener { if (label == "Bluetooth") handleBluetoothTileClick(action) else openSystemAction(action) }
                 setOnFocusChangeListener { v, focused ->
                     v.background = rounded(if (focused) 0xFF626262.toInt() else if (label == "Wi-Fi" && wifiIsConnected()) 0xFF0067C0.toInt() else if (selected) 0xFF0067C0.toInt() else 0xFF4A4A4A.toInt(), 5)
                 }
@@ -550,10 +553,11 @@ class MainActivity : Activity() {
                     text = label; textSize = 12f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
                 })
                 addView(TextView(this@MainActivity).apply {
-                    text = if (label == "Wi-Fi") wifiConnectionLabel() else subtitle
+                    text = if (label == "Wi-Fi") wifiConnectionLabel() else if (label == "Bluetooth") bluetoothConnectionLabel() else subtitle
                     textSize = 9f
                     setTextColor(if (label == "Wi-Fi" && wifiIsConnected()) 0xFF9CCBFA.toInt() else 0xFFE0E0E0.toInt())
                     if (label == "Wi-Fi") quickWifiStatus = this
+                    if (label == "Bluetooth") quickBluetoothStatus = this
                 })
             }, LinearLayout.LayoutParams(0, -2, 1f))
             cell.layoutParams = GridLayout.LayoutParams().apply { width = dp(148); height = dp(58); setMargins(dp(3), dp(3), dp(3), dp(3)) }
@@ -1364,6 +1368,7 @@ class MainActivity : Activity() {
             1 -> { search.setText(""); renderStart(""); search.requestFocus() }
             2 -> {
                 if (::quickWifiStatus.isInitialized) updateQuickWifiStatus()
+                if (::quickBluetoothStatus.isInitialized) updateQuickBluetoothStatus()
                 if (::quickBatteryStatus.isInitialized) quickBatteryStatus.text = batteryStatusLabel()
                 quickPanel.getChildAt(1)?.requestFocus()
             }
@@ -1497,6 +1502,47 @@ class MainActivity : Activity() {
 
     private fun wifiConnectionLabel(): String =
         if (wifiIsConnected()) "Terhubung ke jaringan Wi-Fi" else "Tidak terhubung ke Wi-Fi"
+
+
+    @Suppress("DEPRECATION")
+    private fun bluetoothConnectionLabel(): String {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+        ) return "Izin diperlukan untuk membaca status"
+        return try {
+            val adapter = BluetoothAdapter.getDefaultAdapter() ?: return "Bluetooth tidak tersedia"
+            if (adapter.isEnabled) "Bluetooth aktif" else "Bluetooth nonaktif"
+        } catch (_: SecurityException) {
+            "Status Bluetooth tidak tersedia"
+        } catch (_: Exception) {
+            "Status Bluetooth tidak tersedia"
+        }
+    }
+
+    private fun updateQuickBluetoothStatus() {
+        if (!::quickBluetoothStatus.isInitialized) return
+        val status = bluetoothConnectionLabel()
+        quickBluetoothStatus.text = status
+        quickBluetoothStatus.setTextColor(if (status == "Bluetooth aktif") 0xFF9CCBFA.toInt() else 0xFFE0E0E0.toInt())
+    }
+
+    private fun handleBluetoothTileClick(action: String) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(android.Manifest.permission.BLUETOOTH_CONNECT), bluetoothPermissionRequest)
+            return
+        }
+        openSystemAction(action)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == bluetoothPermissionRequest) {
+            updateQuickBluetoothStatus()
+            openSystemAction(Settings.ACTION_BLUETOOTH_SETTINGS)
+        }
+    }
 
     private fun updateQuickWifiStatus() {
         if (!::quickWifiStatus.isInitialized) return
