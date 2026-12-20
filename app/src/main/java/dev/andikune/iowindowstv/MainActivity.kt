@@ -679,10 +679,18 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
         }
         notificationHeader.addView(panelTitle("Notifikasi"), LinearLayout.LayoutParams(0, -2, 1f))
-        notificationHeader.addView(taskButton("×", "Hapus riwayat notifikasi") {
-            getSharedPreferences("launcher_notifications", MODE_PRIVATE).edit()
-                .putString("items", "[]").apply()
-            refreshNotifications()
+        notificationHeader.addView(taskButton("×", "Hapus semua notifikasi aktif") {
+            AlertDialog.Builder(this)
+                .setTitle("Hapus semua notifikasi?")
+                .setMessage("Semua notifikasi aktif perangkat akan ditutup dan dihapus dari panel.")
+                .setNegativeButton("Batal", null)
+                .setPositiveButton("Hapus semua") { _, _ ->
+                    if (LauncherNotificationListener.clearAllNotifications()) {
+                        refreshNotifications()
+                    } else {
+                        Toast.makeText(this, "Akses notifikasi belum tersambung", Toast.LENGTH_SHORT).show()
+                    }
+                }.show()
         }, LinearLayout.LayoutParams(dp(42), dp(38)))
         notificationPanel.addView(notificationHeader)
         notificationList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
