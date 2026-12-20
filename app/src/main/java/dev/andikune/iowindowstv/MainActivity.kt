@@ -1598,6 +1598,7 @@ class MainActivity : Activity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == bluetoothPermissionRequest) updateQuickBluetoothStatus()
+        if (requestCode == WindowsFileManager.PERMISSION_REQUEST) windowsFileManager.onPermissionResult(grantResults)
     }
 
     @Suppress("DEPRECATION")

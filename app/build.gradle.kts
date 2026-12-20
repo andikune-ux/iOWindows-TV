@@ -41,4 +41,7 @@ android {
     }
     lint { abortOnError = true; checkReleaseBuilds = true }
 }
-dependencies { testImplementation("junit:junit:4.13.2") }
+dependencies {
+    implementation("androidx.core:core:1.15.0")
+    testImplementation("junit:junit:4.13.2")
+}
