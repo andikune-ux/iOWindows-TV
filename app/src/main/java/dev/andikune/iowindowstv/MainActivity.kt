@@ -763,14 +763,36 @@ class MainActivity : Activity() {
             val isToday = month.get(Calendar.YEAR) == today.get(Calendar.YEAR) &&
                 month.get(Calendar.MONTH) == today.get(Calendar.MONTH) &&
                 day == today.get(Calendar.DAY_OF_MONTH)
-            calendarGrid.addView(calendarCell(day.toString(), isToday))
+            val dayDate = (month.clone() as Calendar).apply { set(Calendar.DAY_OF_MONTH, day) }
+            calendarGrid.addView(calendarCell(day.toString(), isToday, date = dayDate))
         }
     }
 
-    private fun calendarCell(value: String, today: Boolean, heading: Boolean = false) = TextView(this).apply {
+    private fun calendarCell(value: String, today: Boolean, heading: Boolean = false, date: Calendar? = null) = TextView(this).apply {
         text = value; textSize = if (heading) 9f else 10f; gravity = Gravity.CENTER
-        setTextColor(when { today -> Color.WHITE; heading -> 0xFFBDBDBD.toInt(); else -> 0xFFE6E6E6.toInt() })
+        setTextColor(when { today || date != null -> Color.WHITE; heading -> 0xFFBDBDBD.toInt(); else -> 0xFFE6E6E6.toInt() })
         if (today) background = rounded(0xFF0067C0.toInt(), 18)
+        if (date != null) {
+            isFocusable = true
+            isClickable = true
+            contentDescription = SimpleDateFormat("EEEE, d MMMM yyyy", Locale("id", "ID")).format(date.time)
+            setOnClickListener {
+                val selected = SimpleDateFormat("EEEE, d MMMM yyyy", Locale("id", "ID")).format(date.time)
+                Toast.makeText(this@MainActivity, selected, Toast.LENGTH_SHORT).show()
+                calendarGrid.childrenSnapshot().forEach { cell ->
+                    if (cell is TextView && cell.tag == "selected-calendar-day") {
+                        cell.background = if (cell.contentDescription == SimpleDateFormat("EEEE, d MMMM yyyy", Locale("id", "ID")).format(Calendar.getInstance().time)) rounded(0xFF0067C0.toInt(), 18) else null
+                        cell.tag = null
+                    }
+                }
+                tag = "selected-calendar-day"
+                background = rounded(0xFF2D7DCE.toInt(), 18)
+            }
+            setOnFocusChangeListener { view, focused ->
+                if (focused) view.background = focusSurface(0xFF45494F.toInt(), 18)
+                else if (view.tag != "selected-calendar-day") view.background = if (today) rounded(0xFF0067C0.toInt(), 18) else null
+            }
+        }
         layoutParams = GridLayout.LayoutParams().apply { width = dp(36); height = dp(if (heading) 24 else 30) }
     }
 
@@ -1694,7 +1716,7 @@ class MainActivity : Activity() {
 
     private fun showPowerMenu() {
         AlertDialog.Builder(this).setTitle("Daya")
-            .setItems(arrayOf("Tidur / kembali ke latar", "Pengaturan daya Android", "Pengaturan perangkat")) { _, which ->
+            .setItems(arrayOf("Kembali ke launcher", "Pengaturan daya Android", "Pengaturan perangkat")) { _, which ->
                 when (which) {
                     0 -> moveTaskToBack(true)
                     1 -> openSystemAction(Settings.ACTION_BATTERY_SAVER_SETTINGS)
@@ -1998,21 +2020,8 @@ class MainActivity : Activity() {
     }
 
     private fun handleBluetoothTileClick(action: String) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-            checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
-        ) {
-            requestPermissions(arrayOf(android.Manifest.permission.BLUETOOTH_CONNECT), bluetoothPermissionRequest)
-            return
-        }
+        // Membuka panel Bluetooth tidak memerlukan izin BLUETOOTH_CONNECT.
         openSystemAction(action)
-    }
-
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == bluetoothPermissionRequest) {
-            updateQuickBluetoothStatus()
-            openSystemAction(Settings.ACTION_BLUETOOTH_SETTINGS)
-        }
     }
 
     private fun updateQuickWifiStatus() {
