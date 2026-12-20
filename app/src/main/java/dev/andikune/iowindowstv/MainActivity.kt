@@ -190,8 +190,8 @@ class MainActivity : Activity() {
         }
         content.addView(appGrid, LinearLayout.LayoutParams(dp(206), -1))
         root.addView(content, FrameLayout.LayoutParams(dp(230), -1, Gravity.TOP or Gravity.START))
-        desktopWidgets = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.TOP; setPadding(dp(8), dp(18), dp(18), dp(8)) }
-        root.addView(desktopWidgets, FrameLayout.LayoutParams(dp(292), -2, Gravity.TOP or Gravity.END))
+        desktopWidgets = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.TOP or Gravity.END; setPadding(dp(8), dp(18), dp(18), dp(8)) }
+        root.addView(desktopWidgets, FrameLayout.LayoutParams(dp(420), -2, Gravity.TOP or Gravity.END))
         renderDesktopWidgets()
         buildTaskbar()
         buildStartPanel()
@@ -1089,6 +1089,9 @@ class MainActivity : Activity() {
         desktopWidgets.removeAllViews()
         selectedDesktopWidgets().forEach { id ->
             val widgetSize = prefs.getInt("desktop_widget_size_$id", 1).coerceIn(0, 2)
+            val savedWidth = prefs.getInt("desktop_widget_width_$id", 266).coerceIn(180, 390)
+            val savedHeight = prefs.getInt("desktop_widget_height_$id", when (widgetSize) { 0 -> 76; 2 -> 132; else -> 104 }).coerceIn(76, 300)
+            val frame = FrameLayout(this)
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(14), dp(11), dp(14), dp(11))
@@ -1170,8 +1173,69 @@ class MainActivity : Activity() {
                 maxLines = if (widgetSize == 0) 1 else 3
                 setPadding(0, dp(6), 0, 0)
             })
-            val height = when (widgetSize) { 0 -> 76; 2 -> 132; else -> 104 }
-            desktopWidgets.addView(card, LinearLayout.LayoutParams(-1, dp(height)).apply { bottomMargin = dp(8) })
+            frame.addView(card, FrameLayout.LayoutParams(-1, -1))
+            val resizeGrip = TextView(this).apply {
+                text = "◢"
+                textSize = 18f
+                gravity = Gravity.CENTER
+                setTextColor(0xFFE4EAF2.toInt())
+                background = rounded(0x553F536A, 5)
+                contentDescription = "Tarik untuk mengubah ukuran widget"
+                isFocusable = true
+                isClickable = true
+                setOnTouchListener { handle, event ->
+                    when (event.actionMasked) {
+                        android.view.MotionEvent.ACTION_DOWN -> {
+                            handle.tag = floatArrayOf(event.rawX, event.rawY, savedWidth.toFloat(), savedHeight.toFloat())
+                            true
+                        }
+                        android.view.MotionEvent.ACTION_MOVE -> {
+                            val start = handle.tag as? FloatArray ?: return@setOnTouchListener true
+                            val density = resources.displayMetrics.density
+                            val dx = ((event.rawX - start[0]) / density).toInt()
+                            val dy = ((event.rawY - start[1]) / density).toInt()
+                            val maxWidth = ((root.width / density) * 0.48f).toInt().coerceAtLeast(180).coerceAtMost(390)
+                            val width = (start[2].toInt() + dx).coerceIn(180, maxWidth)
+                            val height = (start[3].toInt() + dy).coerceIn(76, 300)
+                            frame.layoutParams = (frame.layoutParams as? LinearLayout.LayoutParams
+                                ?: LinearLayout.LayoutParams(dp(width), dp(height))).apply {
+                                this.width = dp(width)
+                                this.height = dp(height)
+                            }
+                            frame.requestLayout()
+                            true
+                        }
+                        android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                            val start = handle.tag as? FloatArray
+                            if (start != null) {
+                                val density = resources.displayMetrics.density
+                                val dx = ((event.rawX - start[0]) / density).toInt()
+                                val dy = ((event.rawY - start[1]) / density).toInt()
+                                val maxWidth = ((root.width / density) * 0.48f).toInt().coerceAtLeast(180).coerceAtMost(390)
+                                val width = (start[2].toInt() + dx).coerceIn(180, maxWidth)
+                                val height = (start[3].toInt() + dy).coerceIn(76, 300)
+                                prefs.edit().putInt("desktop_widget_width_$id", width)
+                                    .putInt("desktop_widget_height_$id", height).apply()
+                                frame.layoutParams = (frame.layoutParams as LinearLayout.LayoutParams).apply {
+                                    this.width = dp(width)
+                                    this.height = dp(height)
+                                }
+                                frame.requestLayout()
+                            }
+                            true
+                        }
+                        else -> true
+                    }
+                }
+            }
+            frame.addView(resizeGrip, FrameLayout.LayoutParams(dp(30), dp(30), Gravity.BOTTOM or Gravity.END).apply {
+                rightMargin = dp(3)
+                bottomMargin = dp(3)
+            })
+            desktopWidgets.addView(frame, LinearLayout.LayoutParams(dp(savedWidth), dp(savedHeight)).apply {
+                gravity = Gravity.END
+                bottomMargin = dp(8)
+            })
         }
     }
 
