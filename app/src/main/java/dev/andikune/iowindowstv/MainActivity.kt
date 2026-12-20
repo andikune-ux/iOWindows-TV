@@ -413,7 +413,7 @@ class MainActivity : Activity() {
         quickTile("Bluetooth", "Perangkat terdekat", Settings.ACTION_BLUETOOTH_SETTINGS, false)
         quickTile("Tampilan", "Layar dan resolusi", Settings.ACTION_DISPLAY_SETTINGS, false)
         quickTile("Suara", "Output audio", Settings.ACTION_SOUND_SETTINGS, false)
-        quickTile("Tampilan", "Resolusi dan layar", Settings.ACTION_DISPLAY_SETTINGS, false)
+        quickTile("Aksesibilitas", "Kontrol dan akses", Settings.ACTION_ACCESSIBILITY_SETTINGS, false)
         quickTile("Aplikasi", "Kelola aplikasi", Settings.ACTION_APPLICATION_SETTINGS, false)
         quickPanel.addView(quickTiles, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         quickPanel.addView(View(this).apply { setBackgroundColor(0x44FFFFFF) }, LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(10); bottomMargin = dp(8) })
