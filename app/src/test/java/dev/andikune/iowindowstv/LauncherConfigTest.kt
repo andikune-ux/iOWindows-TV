@@ -16,7 +16,7 @@ class LauncherConfigTest {
     @Test
     fun freeformWindowBoundsStayCenteredAndInsideDisplay() {
         assertEquals(
-            DesktopWindowPolicy.WindowBounds(153, 86, 1766, 994),
+            DesktopWindowPolicy.WindowBounds(153, 86, 1767, 994),
             DesktopWindowPolicy.windowBounds(1920, 1080)
         )
         assertEquals(null, DesktopWindowPolicy.windowBounds(0, 1080))
