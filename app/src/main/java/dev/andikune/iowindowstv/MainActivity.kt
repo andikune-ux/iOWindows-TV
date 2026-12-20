@@ -79,7 +79,7 @@ class MainActivity : Activity() {
             }
         }
     }
-    private val apps = mutableListOf<AppEntry>()
+    private val apps = mutableListOf<LauncherAppEntry>()
     private val pinned = linkedSetOf<String>()
     private val recent = linkedSetOf<String>()
     private var activePanel = 0 // 0 closed, 1 Start, 2 Quick Settings, 3 Notification Center
@@ -90,7 +90,6 @@ class MainActivity : Activity() {
     private var uiScale = 1f
     private var customWallpaperUri: Uri? = null
     private val wallpaperPickerRequest = 4102
-    private data class AppEntry(val label: String, val pkg: String, val icon: android.graphics.drawable.Drawable, val component: ComponentName)
     private val wallpaperLabels = arrayOf("Windows 11 Bloom")
     private val notificationRefreshTask = object : Runnable {
         override fun run() {
@@ -847,12 +846,17 @@ class MainActivity : Activity() {
         val results = LauncherState.uniqueActivitiesByComponent(tvResults + launcherResults) {
             "${it.activityInfo.packageName}/${it.activityInfo.name}"
         }
-        apps.clear()
-        results.forEach { result ->
+        val discovered = results.mapNotNull { result ->
             val info = result.activityInfo
-            if (info.packageName != packageName) apps.add(AppEntry(info.loadLabel(pm).toString(), info.packageName, info.loadIcon(pm), ComponentName(info.packageName, info.name)))
+            if (info.packageName == packageName) null else LauncherAppEntry(
+                info.loadLabel(pm).toString(),
+                info.packageName,
+                info.loadIcon(pm),
+                ComponentName(info.packageName, info.name)
+            )
         }
-        apps.sortBy { it.label.lowercase(Locale.getDefault()) }
+        apps.clear()
+        apps.addAll(LauncherAppCatalog.sorted(discovered, Locale.getDefault()))
         val installed = apps.map { it.pkg }.toSet()
         pinned.retainAll(installed); recent.retainAll(installed); saveState()
         renderHome()
@@ -905,7 +909,7 @@ class MainActivity : Activity() {
         })
     }
 
-    private fun desktopAppTile(app: AppEntry): View {
+    private fun desktopAppTile(app: LauncherAppEntry): View {
         val tile = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -945,8 +949,7 @@ class MainActivity : Activity() {
     private fun renderStart(query: String) {
         if (!::startContent.isInitialized) return
         startContent.removeAllViews()
-        val matchingLabels = LauncherState.filterLabels(apps.map { it.label }, query).toSet()
-        val found = apps.filter { matchingLabels.contains(it.label) }
+        val found = LauncherAppCatalog.matching(apps, query)
         if (query.isBlank()) {
             val favGrid = GridLayout(this).apply { columnCount = 6; useDefaultMargins = false }
             val favorites = pinned.mapNotNull { pkg -> found.firstOrNull { it.pkg == pkg } }
@@ -1030,7 +1033,7 @@ class MainActivity : Activity() {
         setPadding(0, dp(10), 0, dp(6))
     }
 
-    private fun appTile(app: AppEntry, width: Int): View {
+    private fun appTile(app: LauncherAppEntry, width: Int): View {
         val tile = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; isFocusable = true; isClickable = true
             background = rounded(0x00404040, 5); setPadding(dp(4), dp(6), dp(4), dp(6))
@@ -1052,7 +1055,7 @@ class MainActivity : Activity() {
         return tile
     }
 
-    private fun showAppActions(app: AppEntry) {
+    private fun showAppActions(app: LauncherAppEntry) {
         val exists = pinned.contains(app.pkg)
         val activities = apps.filter { it.pkg == app.pkg }
         val alternateLabel = "Pilih aktivitas lain (${activities.size})"
