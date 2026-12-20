@@ -55,6 +55,7 @@ class MainActivity : Activity() {
     private val recent = linkedSetOf<String>()
     private var activePanel = 0 // 0 closed, 1 Start, 2 Quick Settings, 3 Notification Center
     private var wallpaper = 0
+    private var defaultWallpaperBitmap: android.graphics.Bitmap? = null
     private var uiScale = 1f
     private var customWallpaperUri: Uri? = null
     private val wallpaperPickerRequest = 4102
@@ -65,7 +66,7 @@ class MainActivity : Activity() {
         intArrayOf(0xFF3A2458.toInt(), 0xFF171322.toInt(), 0xFF26365A.toInt()),
         intArrayOf(0xFF56321F.toInt(), 0xFF171717.toInt(), 0xFF34302A.toInt())
     )
-    private val wallpaperLabels = arrayOf("Biru Windows", "Hijau gelap", "Ungu malam", "Amber")
+    private val wallpaperLabels = arrayOf("Windows 11 Bloom", "Hijau gelap", "Ungu malam", "Amber")
     private val notificationRefreshTask = object : Runnable {
         override fun run() {
             if (activePanel == 3) {
@@ -114,7 +115,7 @@ class MainActivity : Activity() {
             // Migrate recent apps saved by older versions.
             recent.addAll(prefs.getStringSet("recent", emptySet()) ?: emptySet())
         }
-        wallpaper = prefs.getInt("wallpaper", 0).coerceIn(0, wallpaperColors.lastIndex)
+        wallpaper = prefs.getInt("wallpaper", 0).coerceIn(0, wallpaperLabels.lastIndex)
         hideBars()
         buildHome()
         loadApps()
@@ -156,7 +157,7 @@ class MainActivity : Activity() {
     private fun buildHome() {
         root = FrameLayout(this).apply {
             isFocusableInTouchMode = true
-            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, wallpaperColors[wallpaper])
+            background = wallpaperBackground()
         }
         // Desktop Windows: pintasan tersusun di sisi kiri, tanpa header aplikasi.
         val content = LinearLayout(this).apply {
@@ -777,6 +778,32 @@ class MainActivity : Activity() {
             }.show()
     }
 
+    private fun wallpaperBackground(): android.graphics.drawable.Drawable {
+        if (wallpaper == 0) {
+            val bitmap = defaultWallpaperBitmap ?: runCatching {
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                assets.open("windows11/wallpaper-bloom.jpg").use {
+                    BitmapFactory.decodeStream(it, null, bounds)
+                }
+                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
+                var sample = 1
+                while (bounds.outWidth / sample > 1920 || bounds.outHeight / sample > 1200) sample *= 2
+                val options = BitmapFactory.Options().apply { inSampleSize = sample }
+                assets.open("windows11/wallpaper-bloom.jpg").use {
+                    BitmapFactory.decodeStream(it, null, options)
+                }
+            }.getOrNull()
+            if (bitmap != null) {
+                defaultWallpaperBitmap = bitmap
+                return BitmapDrawable(resources, bitmap).apply { gravity = Gravity.FILL }
+            }
+        }
+        return GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            wallpaperColors[wallpaper.coerceIn(0, wallpaperColors.lastIndex)]
+        )
+    }
+
     private fun showWallpapers() {
         val options = wallpaperLabels + "Pilih gambar dari perangkat"
         AlertDialog.Builder(this).setTitle("Wallpaper")
@@ -788,7 +815,7 @@ class MainActivity : Activity() {
                     wallpaper = which
                     customWallpaperUri = null
                     prefs.edit().putInt("wallpaper", which).remove("custom_wallpaper_uri").apply()
-                    root.background = GradientDrawable(GradientDrawable.Orientation.TL_BR, wallpaperColors[which])
+                    root.background = wallpaperBackground()
                     dialog.dismiss()
                 }
             }.setNegativeButton("Batal", null).show()
