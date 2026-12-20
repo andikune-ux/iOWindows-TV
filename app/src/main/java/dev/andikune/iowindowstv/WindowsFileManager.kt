@@ -80,7 +80,7 @@ internal class WindowsFileManager(private val activity: MainActivity) {
         addTool("＋", "Folder baru") { newFolder() }
         addTool("↻", "Muat ulang") { render() }
         addTool("▤", "Ganti PC ini atau Recycle Bin") {
-            if (trashMode) openComputer() else openRecycleBin()
+            if (trashMode) switchToComputer() else switchToTrash()
         }
         addTool("⋯", "Pilihan penyimpanan") { storageOptions() }
         panel.addView(tools, LinearLayout.LayoutParams(-1, activity.dp(42)))
@@ -102,11 +102,32 @@ internal class WindowsFileManager(private val activity: MainActivity) {
         render()
     }
 
+    private fun switchToComputer() {
+        val granted = tree ?: return
+        trashMode = false
+        parents.clear()
+        currentId = DocumentsContract.getTreeDocumentId(granted)
+        currentName = "PC ini"
+        dialog?.setTitle("File Explorer · This PC")
+        render()
+    }
+
+    private fun switchToTrash() {
+        val id = ensureTrash()
+        if (id.isBlank()) { toast("Recycle Bin tidak dapat dibuka."); return }
+        trashMode = true
+        parents.clear()
+        currentId = id
+        currentName = "Recycle Bin"
+        dialog?.setTitle("Recycle Bin")
+        render()
+    }
+
     private fun goUp() {
         if (parents.isNotEmpty()) {
             val item = parents.removeAt(parents.lastIndex)
             currentId = item.first; currentName = item.second; render()
-        } else if (trashMode) openComputer() else dialog?.dismiss()
+        } else if (trashMode) switchToComputer() else dialog?.dismiss()
     }
 
     private fun render() {
