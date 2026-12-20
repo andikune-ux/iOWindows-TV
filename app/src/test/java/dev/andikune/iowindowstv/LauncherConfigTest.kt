@@ -15,6 +15,13 @@ class LauncherConfigTest {
     }
 
     @Test
+    fun textSizesFollowResponsiveUiScale() {
+        assertEquals(12f, LauncherState.scaledTextSize(10f, 1.2f), 0.001f)
+        assertEquals(8f, LauncherState.scaledTextSize(10f, 0.8f), 0.001f)
+        assertEquals(10f, LauncherState.scaledTextSize(10f, 1f), 0.001f)
+    }
+
+    @Test
     fun pinningAnAppAddsItWithoutChangingTheOriginalSet() {
         val original = linkedSetOf("tv.netflix")
         val updated = LauncherState.togglePinned(original, "tv.youtube")
