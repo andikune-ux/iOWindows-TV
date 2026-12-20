@@ -1155,8 +1155,9 @@ class MainActivity : Activity() {
             .firstOrNull { it.tag == "widget-frame:$id" } ?: return
         val maxX = (root.width - frame.width).coerceAtLeast(0)
         val maxY = (root.height - dp(48) - frame.height).coerceAtLeast(0)
-        frame.x = (frame.x + dp(dx)).coerceIn(0f, maxX.toFloat())
-        frame.y = (frame.y + dp(dy)).coerceIn(0f, maxY.toFloat())
+        val position = LauncherState.clampWidgetPosition(frame.x + dp(dx), frame.y + dp(dy), maxX, maxY)
+        frame.x = position.x
+        frame.y = position.y
     }
 
     private fun finishMovingDesktopWidget(save: Boolean) {
@@ -1386,8 +1387,9 @@ class MainActivity : Activity() {
                             if (touchMoved) {
                                 val maxX = (desktopWidgets.width - frame.width).coerceAtLeast(0)
                                 val maxY = (desktopWidgets.height - dp(48) - frame.height).coerceAtLeast(0)
-                                frame.x = (widgetStartX + dx).coerceIn(0f, maxX.toFloat())
-                                frame.y = (widgetStartY + dy).coerceIn(0f, maxY.toFloat())
+                                val position = LauncherState.clampWidgetPosition(widgetStartX + dx, widgetStartY + dy, maxX, maxY)
+                                frame.x = position.x
+                                frame.y = position.y
                             }
                             true
                         }
@@ -1480,8 +1482,9 @@ class MainActivity : Activity() {
                             val dx = ((event.rawX - start[0]) / unit).toInt()
                             val dy = ((event.rawY - start[1]) / unit).toInt()
                             val maxWidth = ((root.width / unit) * 0.48f).toInt().coerceAtLeast(180).coerceAtMost(390)
-                            val width = (start[2].toInt() + dx).coerceIn(180, maxWidth)
-                            val height = (start[3].toInt() + dy).coerceIn(76, 300)
+                            val size = LauncherState.resizeWidget(start[2].toInt(), start[3].toInt(), dx, dy, maxWidth)
+                            val width = size.width
+                            val height = size.height
                             frame.layoutParams = (frame.layoutParams as? FrameLayout.LayoutParams
                                 ?: FrameLayout.LayoutParams(dp(width), dp(height))).apply {
                                 this.width = dp(width)
@@ -1498,8 +1501,9 @@ class MainActivity : Activity() {
                                 val dx = if (cancelled) 0 else ((event.rawX - start[0]) / unit).toInt()
                                 val dy = if (cancelled) 0 else ((event.rawY - start[1]) / unit).toInt()
                                 val maxWidth = ((root.width / unit) * 0.48f).toInt().coerceAtLeast(180).coerceAtMost(390)
-                                val width = (start[2].toInt() + dx).coerceIn(180, maxWidth)
-                                val height = (start[3].toInt() + dy).coerceIn(76, 300)
+                                val size = LauncherState.resizeWidget(start[2].toInt(), start[3].toInt(), dx, dy, maxWidth)
+                                val width = size.width
+                                val height = size.height
                                 frame.layoutParams = (frame.layoutParams as FrameLayout.LayoutParams).apply {
                                     this.width = dp(width)
                                     this.height = dp(height)
