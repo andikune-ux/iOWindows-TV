@@ -67,6 +67,17 @@ class MainActivity : Activity() {
     private lateinit var taskbarApps: LinearLayout
     private lateinit var prefs: SharedPreferences
     private val handler = Handler(Looper.getMainLooper())
+    private var systemStatusReceiverRegistered = false
+    private val systemStatusReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context?, intent: Intent?) {
+            when (intent?.action) {
+                ConnectivityManager.CONNECTIVITY_ACTION,
+                android.net.wifi.WifiManager.NETWORK_STATE_CHANGED_ACTION -> updateQuickWifiStatus()
+                BluetoothAdapter.ACTION_STATE_CHANGED -> updateQuickBluetoothStatus()
+                Intent.ACTION_BATTERY_CHANGED -> updateQuickBatteryStatus()
+            }
+        }
+    }
     private val apps = mutableListOf<AppEntry>()
     private val pinned = linkedSetOf<String>()
     private val recent = linkedSetOf<String>()
@@ -188,12 +199,48 @@ class MainActivity : Activity() {
         if (::quickWifiStatus.isInitialized) updateQuickWifiStatus()
         if (::quickBluetoothStatus.isInitialized) updateQuickBluetoothStatus()
         if (::quickBatteryStatus.isInitialized) updateQuickBatteryStatus()
+        registerSystemStatusReceiver()
+        if (activePanel == 3) handler.postDelayed(notificationRefreshTask, 3_000L)
         hideBars()
+    }
+
+    override fun onPause() {
+        handler.removeCallbacks(notificationRefreshTask)
+        unregisterSystemStatusReceiver()
+        super.onPause()
+    }
+
+    private fun registerSystemStatusReceiver() {
+        if (systemStatusReceiverRegistered) return
+        val filter = IntentFilter().apply {
+            addAction(ConnectivityManager.CONNECTIVITY_ACTION)
+            addAction(android.net.wifi.WifiManager.NETWORK_STATE_CHANGED_ACTION)
+            addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
+            addAction(Intent.ACTION_BATTERY_CHANGED)
+        }
+        try {
+            if (Build.VERSION.SDK_INT >= 33) {
+                registerReceiver(systemStatusReceiver, filter, android.content.Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                @Suppress("DEPRECATION")
+                registerReceiver(systemStatusReceiver, filter)
+            }
+            systemStatusReceiverRegistered = true
+        } catch (_: Exception) {
+            systemStatusReceiverRegistered = false
+        }
+    }
+
+    private fun unregisterSystemStatusReceiver() {
+        if (!systemStatusReceiverRegistered) return
+        runCatching { unregisterReceiver(systemStatusReceiver) }
+        systemStatusReceiverRegistered = false
     }
 
     override fun onDestroy() {
         handler.removeCallbacks(clockTask)
         handler.removeCallbacks(notificationRefreshTask)
+        unregisterSystemStatusReceiver()
         super.onDestroy()
     }
 
@@ -279,7 +326,7 @@ class MainActivity : Activity() {
         systemTray.addView(taskButton("◉", "Kalender dan notifikasi") { togglePanel(3) },
             LinearLayout.LayoutParams(dp(38), dp(46)))
         clock = TextView(this).apply {
-            textSize = 11f
+            textSize = scaledSp(11f)
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
             setLineSpacing(0f, 0.94f)
@@ -310,27 +357,27 @@ class MainActivity : Activity() {
         }
         desktopHeader.addView(TextView(this).apply {
             text = "▦"
-            textSize = 19f
+            textSize = scaledSp(19f)
             setTextColor(0xFF9CCBFA.toInt())
         }, LinearLayout.LayoutParams(dp(30), dp(30)))
         desktopHeader.addView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(TextView(this@MainActivity).apply {
                 text = "Riwayat aplikasi"
-                textSize = 12f
+                textSize = scaledSp(12f)
                 typeface = Typeface.DEFAULT_BOLD
                 setTextColor(Color.WHITE)
             })
             addView(TextView(this@MainActivity).apply {
                 text = "Aplikasi yang dibuka melalui launcher"
-                textSize = 10f
+                textSize = scaledSp(10f)
                 setTextColor(0xFFBFC8D5.toInt())
             })
         }, LinearLayout.LayoutParams(0, -2, 1f))
         dialogContent.addView(desktopHeader, LinearLayout.LayoutParams(-1, dp(54)))
         dialogContent.addView(TextView(this).apply {
             text = "Aplikasi terbaru"
-            textSize = 14f
+            textSize = scaledSp(14f)
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE)
             setPadding(dp(2), dp(14), 0, dp(8))
@@ -351,7 +398,7 @@ class MainActivity : Activity() {
             if (recentApps.isEmpty()) {
                 grid.addView(TextView(this).apply {
                     text = "Belum ada aplikasi dalam riwayat. Aplikasi yang dibuka dari launcher akan muncul di sini."
-                    textSize = 12f
+                    textSize = scaledSp(12f)
                     setTextColor(0xFFD5DCE6.toInt())
                     setPadding(dp(8), dp(18), dp(8), dp(18))
                 }, GridLayout.LayoutParams().apply { width = dp(300) })
@@ -377,7 +424,7 @@ class MainActivity : Activity() {
                 }, FrameLayout.LayoutParams(dp(42), dp(42), Gravity.CENTER))
                 val remove = TextView(this).apply {
                     text = "×"
-                    textSize = 17f
+                    textSize = scaledSp(17f)
                     gravity = Gravity.CENTER
                     setTextColor(0xFFE7EAF0.toInt())
                     isFocusable = true
@@ -395,7 +442,7 @@ class MainActivity : Activity() {
                 card.addView(top, LinearLayout.LayoutParams(-1, dp(48)))
                 card.addView(TextView(this).apply {
                     text = app.label
-                    textSize = 11f
+                    textSize = scaledSp(11f)
                     maxLines = 2
                     gravity = Gravity.CENTER
                     setTextColor(Color.WHITE)
@@ -403,7 +450,7 @@ class MainActivity : Activity() {
                 }, LinearLayout.LayoutParams(-1, dp(38)))
                 card.addView(TextView(this).apply {
                     text = "Buka aplikasi  ›"
-                    textSize = 10f
+                    textSize = scaledSp(10f)
                     gravity = Gravity.CENTER
                     setTextColor(0xFF9CCBFA.toInt())
                 }, LinearLayout.LayoutParams(-1, dp(25)))
@@ -498,7 +545,7 @@ class MainActivity : Activity() {
         }
         search = EditText(this).apply {
             hint = "Cari aplikasi atau pengaturan"
-            textSize = 14f
+            textSize = scaledSp(14f)
             isSingleLine = true
             imeOptions = EditorInfo.IME_ACTION_SEARCH
             setTextColor(Color.WHITE)
@@ -520,7 +567,7 @@ class MainActivity : Activity() {
                         Toast.makeText(this@MainActivity, "Masukkan kata kunci pencarian", Toast.LENGTH_SHORT).show()
                     } else {
                         val app = apps.firstOrNull { it.label.contains(query, true) }
-                        if (app != null) launchApp(app.pkg) else {
+                        if (app != null) launchApp(app.component) else {
                             val action = startSearchActions(query).firstOrNull()
                             if (action != null) openSystemAction(action.second)
                             else Toast.makeText(this@MainActivity, "Tidak ada hasil yang cocok", Toast.LENGTH_SHORT).show()
@@ -534,10 +581,10 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             addView(TextView(this@MainActivity).apply {
-                text = "Disematkan"; textSize = 14f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
+                text = "Disematkan"; textSize = scaledSp(14f); setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
             }, LinearLayout.LayoutParams(0, dp(32), 1f))
             addView(TextView(this@MainActivity).apply {
-                text = "Semua aplikasi  ›"; textSize = 11f; setTextColor(0xFFE4E4E4.toInt())
+                text = "Semua aplikasi  ›"; textSize = scaledSp(11f); setTextColor(0xFFE4E4E4.toInt())
                 gravity = Gravity.CENTER; setPadding(dp(10), 0, dp(10), 0)
                 isFocusable = true; isClickable = true
                 background = rounded(0x003A3D42, 6)
@@ -571,7 +618,7 @@ class MainActivity : Activity() {
             scaleType = ImageView.ScaleType.FIT_CENTER
         }, LinearLayout.LayoutParams(dp(26), dp(26)).apply { rightMargin = dp(6) })
         footer.addView(TextView(this).apply {
-            text = "iOWindows TV"; textSize = 12f; setTextColor(Color.WHITE); gravity = Gravity.CENTER_VERTICAL
+            text = "iOWindows TV"; textSize = scaledSp(12f); setTextColor(Color.WHITE); gravity = Gravity.CENTER_VERTICAL
         }, LinearLayout.LayoutParams(0, dp(40), 1f))
         footer.addView(taskButton("⏻", "Menu daya") { showPowerMenu() }, LinearLayout.LayoutParams(dp(42), dp(40)))
         startPanel.addView(footer, LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(10) })
@@ -612,11 +659,11 @@ class MainActivity : Activity() {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_VERTICAL
                 addView(TextView(this@MainActivity).apply {
-                    text = label; textSize = 12f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
+                    text = label; textSize = scaledSp(12f); setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
                 })
                 addView(TextView(this@MainActivity).apply {
                     text = if (label == "Wi-Fi") wifiConnectionLabel() else if (label == "Bluetooth") bluetoothConnectionLabel() else subtitle
-                    textSize = 9f
+                    textSize = scaledSp(9f)
                     setTextColor(if (label == "Wi-Fi" && wifiIsConnected()) 0xFF9CCBFA.toInt() else 0xFFE0E0E0.toInt())
                     if (label == "Wi-Fi") quickWifiStatus = this
                     if (label == "Bluetooth") quickBluetoothStatus = this
@@ -636,7 +683,7 @@ class MainActivity : Activity() {
         quickPanel.addView(quickTiles, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         quickPanel.addView(TextView(this).apply {
             text = "▰  " + batteryStatusLabel() + "   ›"
-            textSize = 10f
+            textSize = scaledSp(10f)
             setTextColor(0xFFE0E0E0.toInt())
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(10), dp(5), dp(8), dp(5))
@@ -649,7 +696,7 @@ class MainActivity : Activity() {
         }, LinearLayout.LayoutParams(-1, dp(30)).apply { topMargin = dp(5) })
         quickPanel.addView(View(this).apply { setBackgroundColor(0x44FFFFFF) }, LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(10); bottomMargin = dp(8) })
         quickPanel.addView(TextView(this).apply {
-            text = "Pengaturan perangkat  ⚙"; textSize = 10f; setTextColor(0xFFE0E0E0.toInt())
+            text = "Pengaturan perangkat  ⚙"; textSize = scaledSp(10f); setTextColor(0xFFE0E0E0.toInt())
             gravity = Gravity.CENTER_VERTICAL; isFocusable = true; setOnClickListener { openSystemAction(Settings.ACTION_SETTINGS) }
         }, LinearLayout.LayoutParams(-1, dp(28)))
         root.addView(quickPanel, FrameLayout.LayoutParams(dp(360), -2, Gravity.BOTTOM or Gravity.END).apply {
@@ -663,10 +710,10 @@ class MainActivity : Activity() {
             background = panelSurface(0xE82B2D30.toInt(), 8); visibility = View.GONE; elevation = dp(24).toFloat()
         }
         notificationDate = TextView(this).apply {
-            textSize = 15f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
+            textSize = scaledSp(15f); setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
         }
         notificationYear = TextView(this).apply {
-            textSize = 11f; setTextColor(0xFFCDCDCD.toInt()); setPadding(0, dp(2), 0, dp(8))
+            textSize = scaledSp(11f); setTextColor(0xFFCDCDCD.toInt()); setPadding(0, dp(2), 0, dp(8))
         }
         notificationPanel.addView(notificationDate)
         notificationPanel.addView(notificationYear)
@@ -691,7 +738,7 @@ class MainActivity : Activity() {
         notificationPanel.addView(notificationScroll, LinearLayout.LayoutParams(-1, 0, 1f))
         notificationAccessButton = taskButton("Aktifkan akses notifikasi", "Buka pengaturan akses notifikasi") {
             openSystemAction(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
-        }.apply { textSize = 12f; setTextColor(Color.WHITE) }
+        }.apply { textSize = scaledSp(12f); setTextColor(Color.WHITE) }
         notificationPanel.addView(notificationAccessButton, LinearLayout.LayoutParams(-1, dp(42)))
         updateNotificationAccessButton()
         root.addView(notificationPanel, FrameLayout.LayoutParams(dp(390), dp(570), Gravity.BOTTOM or Gravity.END).apply {
@@ -717,7 +764,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
         }
         calendarMonthTitle = TextView(this).apply {
-            textSize = 14f
+            textSize = scaledSp(14f)
             setTextColor(Color.WHITE)
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER_VERTICAL
@@ -725,7 +772,7 @@ class MainActivity : Activity() {
         fun monthButton(symbol: String, description: String, delta: Int): TextView =
             TextView(this).apply {
                 text = symbol
-                textSize = 21f
+                textSize = scaledSp(21f)
                 gravity = Gravity.CENTER
                 setTextColor(Color.WHITE)
                 contentDescription = description
@@ -818,7 +865,7 @@ class MainActivity : Activity() {
     }
 
     private fun panelTitle(value: String) = TextView(this).apply {
-        text = value; textSize = 18f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
+        text = value; textSize = scaledSp(18f); setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
     }
 
     @Suppress("DEPRECATION")
@@ -832,7 +879,7 @@ class MainActivity : Activity() {
         // Combine TV-optimized and ordinary launcher activities so hybrid TV boxes
         // do not hide apps merely because at least one Leanback app is installed.
         val results = (tvResults + launcherResults).distinctBy {
-            it.activityInfo.packageName
+            ComponentName(it.activityInfo.packageName, it.activityInfo.name)
         }
         apps.clear()
         results.forEach { result ->
@@ -887,7 +934,7 @@ class MainActivity : Activity() {
         shown.forEach { appGrid.addView(desktopAppTile(it)) }
         if (shown.isEmpty()) appGrid.addView(TextView(this).apply {
             text = "Tidak ada aplikasi"
-            textSize = 10f
+            textSize = scaledSp(10f)
             setTextColor(Color.WHITE)
         })
     }
@@ -900,7 +947,7 @@ class MainActivity : Activity() {
             isClickable = true
             setPadding(dp(3), dp(5), dp(3), dp(5))
             background = null
-            setOnClickListener { launchApp(app.pkg) }
+            setOnClickListener { launchApp(app.component) }
             setOnLongClickListener { showAppActions(app); true }
             setOnFocusChangeListener { view, focused ->
                 view.background = if (focused) rounded(0x554A90C2, 3) else null
@@ -914,7 +961,7 @@ class MainActivity : Activity() {
         }, LinearLayout.LayoutParams(dp(38), dp(38)))
         tile.addView(TextView(this).apply {
             text = app.label
-            textSize = 9f
+            textSize = scaledSp(9f)
             maxLines = 2
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
@@ -938,7 +985,7 @@ class MainActivity : Activity() {
             val favGrid = GridLayout(this).apply { columnCount = 6; useDefaultMargins = false }
             val favorites = pinned.mapNotNull { pkg -> found.firstOrNull { it.pkg == pkg } }
             if (favorites.isEmpty()) favGrid.addView(TextView(this).apply {
-                text = "Tekan lama aplikasi untuk menyematkannya."; textSize = 12f
+                text = "Tekan lama aplikasi untuk menyematkannya."; textSize = scaledSp(12f)
                 setTextColor(0xFFB8C5D8.toInt()); setPadding(dp(8), dp(12), 0, dp(12))
             }, GridLayout.LayoutParams().apply { width = dp(610); height = dp(50) })
             else favorites.take(18).forEach { favGrid.addView(appTile(it, 88)) }
@@ -947,7 +994,7 @@ class MainActivity : Activity() {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
                 addView(section("Direkomendasikan"), LinearLayout.LayoutParams(0, dp(36), 1f))
                 addView(TextView(this@MainActivity).apply {
-                    text = "Lihat riwayat  ›"; textSize = 10f; setTextColor(0xFFE0E0E0.toInt()); gravity = Gravity.CENTER
+                    text = "Lihat riwayat  ›"; textSize = scaledSp(10f); setTextColor(0xFFE0E0E0.toInt()); gravity = Gravity.CENTER
                     isFocusable = true; isClickable = true
                     setOnClickListener { showRecentApps() }
                     setOnFocusChangeListener { view, focused ->
@@ -960,7 +1007,7 @@ class MainActivity : Activity() {
             val recentApps = recent.toList().asReversed().mapNotNull { pkg -> apps.firstOrNull { it.pkg == pkg } }.take(5)
             recentApps.forEach { recentGrid.addView(appTile(it, 88)) }
             if (recentApps.isEmpty()) startContent.addView(TextView(this).apply {
-                text = "Aplikasi yang baru dibuka muncul di sini."; textSize = 11f
+                text = "Aplikasi yang baru dibuka muncul di sini."; textSize = scaledSp(11f)
                 setTextColor(0xFFB8C5D8.toInt())
             }) else startContent.addView(recentGrid)
             startContent.addView(section("Semua aplikasi"))
@@ -974,7 +1021,7 @@ class MainActivity : Activity() {
                 actions.forEach { (label, action) ->
                     val row = TextView(this).apply {
                         text = "⚙  $label  ›"
-                        textSize = 12f
+                        textSize = scaledSp(12f)
                         setTextColor(Color.WHITE)
                         gravity = Gravity.CENTER_VERTICAL
                         setPadding(dp(12), 0, dp(12), 0)
@@ -992,7 +1039,7 @@ class MainActivity : Activity() {
         }
         if (found.isNotEmpty()) startContent.addView(all)
         if (found.isEmpty() && (query.isBlank() || startSearchActions(query).isEmpty())) startContent.addView(TextView(this).apply {
-            text = "Tidak ada aplikasi atau pengaturan yang cocok."; textSize = 13f; setTextColor(Color.WHITE)
+            text = "Tidak ada aplikasi atau pengaturan yang cocok."; textSize = scaledSp(13f); setTextColor(Color.WHITE)
         })
     }
 
@@ -1013,7 +1060,7 @@ class MainActivity : Activity() {
     }
 
     private fun section(value: String) = TextView(this).apply {
-        text = value; textSize = 14f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
+        text = value; textSize = scaledSp(14f); setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
         setPadding(0, dp(10), 0, dp(6))
     }
 
@@ -1021,7 +1068,7 @@ class MainActivity : Activity() {
         val tile = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; isFocusable = true; isClickable = true
             background = rounded(0x00404040, 5); setPadding(dp(4), dp(6), dp(4), dp(6))
-            setOnClickListener { launchApp(app.pkg) }
+            setOnClickListener { launchApp(app.component) }
             setOnLongClickListener { showAppActions(app); true }
             setOnFocusChangeListener { v, f ->
                 v.background = if (f) focusSurface(0xFF45494F.toInt(), 5) else rounded(0x00404040, 5)
@@ -1032,7 +1079,7 @@ class MainActivity : Activity() {
             setImageDrawable(app.icon); scaleType = ImageView.ScaleType.FIT_CENTER
         }, LinearLayout.LayoutParams(dp(34), dp(34)))
         tile.addView(TextView(this).apply {
-            text = app.label; textSize = 10f; maxLines = 2; gravity = Gravity.CENTER
+            text = app.label; textSize = scaledSp(10f); maxLines = 2; gravity = Gravity.CENTER
             setTextColor(Color.WHITE); setPadding(0, dp(6), 0, 0)
         }, LinearLayout.LayoutParams(-1, -2))
         tile.layoutParams = ViewGroup.LayoutParams(dp(width), dp(96))
@@ -1041,15 +1088,27 @@ class MainActivity : Activity() {
 
     private fun showAppActions(app: AppEntry) {
         val exists = pinned.contains(app.pkg)
+        val activities = apps.filter { it.pkg == app.pkg }
+        val alternateLabel = "Pilih aktivitas lain (\${activities.size})"
+        val actions = mutableListOf(if (exists) "Lepas dari Start" else "Sematkan ke Start")
+        if (activities.size > 1) actions.add(alternateLabel)
+        actions.add("Info aplikasi")
         AlertDialog.Builder(this).setTitle(app.label)
-            .setItems(arrayOf(if (exists) "Lepas dari Start" else "Sematkan ke Start", "Info aplikasi")) { _, which ->
-                if (which == 0) {
-                    val updatedPins = LauncherState.togglePinned(pinned, app.pkg)
-                    pinned.clear(); pinned.addAll(updatedPins)
-                    saveState(); renderHome(); renderStart(search.text.toString())
-                } else try {
-                    startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + app.pkg)))
-                } catch (_: Exception) { Toast.makeText(this, "Info aplikasi tidak tersedia", Toast.LENGTH_SHORT).show() }
+            .setItems(actions.toTypedArray()) { _, which ->
+                when (actions[which]) {
+                    "Sematkan ke Start", "Lepas dari Start" -> {
+                        val updatedPins = LauncherState.togglePinned(pinned, app.pkg)
+                        pinned.clear(); pinned.addAll(updatedPins)
+                        saveState(); renderHome(); renderStart(search.text.toString())
+                    }
+                    alternateLabel -> AlertDialog.Builder(this).setTitle("Aktivitas \${app.label}")
+                        .setItems(activities.map { it.component.className.substringAfterLast('.') }.toTypedArray()) { _, selected ->
+                            activities.getOrNull(selected)?.let { launchApp(it.component) }
+                        }.show()
+                    else -> try {
+                        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + app.pkg)))
+                    } catch (_: Exception) { Toast.makeText(this, "Info aplikasi tidak tersedia", Toast.LENGTH_SHORT).show() }
+                }
             }.show()
     }
 
@@ -1195,7 +1254,7 @@ class MainActivity : Activity() {
             setPadding(dp(18), dp(4), dp(18), dp(4))
         }
         val count = TextView(this).apply {
-            textSize = 11f
+            textSize = scaledSp(11f)
             setTextColor(0xFFBFC9D8.toInt())
             setPadding(dp(2), 0, 0, dp(10))
         }
@@ -1218,7 +1277,7 @@ class MainActivity : Activity() {
             }
             val check = CheckBox(this).apply {
                 text = widget.label
-                textSize = 13f
+                textSize = scaledSp(13f)
                 setTextColor(Color.WHITE)
                 buttonTintList = android.content.res.ColorStateList.valueOf(0xFF60AFFF.toInt())
                 isChecked = widget.id in selected
@@ -1250,7 +1309,7 @@ class MainActivity : Activity() {
                 addView(check, LinearLayout.LayoutParams(-1, dp(30)))
                 addView(TextView(this@MainActivity).apply {
                     text = description
-                    textSize = 10f
+                    textSize = scaledSp(10f)
                     setTextColor(0xFFBFC9D8.toInt())
                     setPadding(dp(2), 0, 0, 0)
                 })
@@ -1378,7 +1437,7 @@ class MainActivity : Activity() {
                     scaleType = ImageView.ScaleType.FIT_CENTER
                 }, LinearLayout.LayoutParams(dp(20), dp(20)).apply { rightMargin = dp(8) })
                 addView(TextView(this@MainActivity).apply {
-                    text = title; textSize = 12f; typeface = Typeface.DEFAULT_BOLD
+                    text = title; textSize = scaledSp(12f); typeface = Typeface.DEFAULT_BOLD
                     setTextColor(0xFFF4F6FA.toInt())
                 })
             })
@@ -1401,7 +1460,7 @@ class MainActivity : Activity() {
             frame.addView(card, FrameLayout.LayoutParams(-1, -1))
             val resizeGrip = TextView(this).apply {
                 text = "◢"
-                textSize = 18f
+                textSize = scaledSp(18f)
                 gravity = Gravity.CENTER
                 setTextColor(0xFFE4EAF2.toInt())
                 background = rounded(0x553F536A, 5)
@@ -1629,7 +1688,7 @@ class MainActivity : Activity() {
                 }
                 val check = CheckBox(this).apply {
                     text = app.label
-                    textSize = 13f
+                    textSize = scaledSp(13f)
                     setTextColor(Color.WHITE)
                     layoutParams = LinearLayout.LayoutParams(0, dp(46), 1f)
                     setOnCheckedChangeListener { _, checked ->
@@ -1644,13 +1703,13 @@ class MainActivity : Activity() {
                     ordered.clear(); ordered.addAll(moved)
                     renderRows()
                 }
-                up.textSize = 17f
+                up.textSize = scaledSp(17f)
                 val down = taskButton("↓", "Turunkan urutan") {
                     val moved = LauncherState.movePinned(ordered, app.pkg, 1)
                     ordered.clear(); ordered.addAll(moved)
                     renderRows()
                 }
-                down.textSize = 17f
+                down.textSize = scaledSp(17f)
                 orderButtons[app.pkg] = up to down
                 row.addView(up, LinearLayout.LayoutParams(dp(42), dp(40)).apply { leftMargin = dp(3) })
                 row.addView(down, LinearLayout.LayoutParams(dp(42), dp(40)).apply { leftMargin = dp(3) })
@@ -1679,7 +1738,7 @@ class MainActivity : Activity() {
         }
         val value = TextView(this).apply {
             text = "Volume media: " + (currentVolume * 100 / maxVolume) + "%"
-            textSize = 13f
+            textSize = scaledSp(13f)
             setTextColor(Color.WHITE)
         }
         val slider = SeekBar(this).apply {
@@ -1772,14 +1831,14 @@ class MainActivity : Activity() {
         } catch (_: Exception) { emptyList() }
         if (!accessEnabled) notificationList.addView(TextView(this).apply {
             text = "Akses notifikasi belum aktif. Aktifkan izin agar notifikasi perangkat tampil di sini."
-            textSize = 11f; setTextColor(0xFFB8C5D8.toInt()); setPadding(0, dp(8), 0, dp(8))
+            textSize = scaledSp(11f); setTextColor(0xFFB8C5D8.toInt()); setPadding(0, dp(8), 0, dp(8))
         }) else if (items.isEmpty()) notificationList.addView(TextView(this).apply {
             text = "Belum ada notifikasi baru."
-            textSize = 11f; setTextColor(0xFFB8C5D8.toInt()); setPadding(0, dp(8), 0, dp(8))
+            textSize = scaledSp(11f); setTextColor(0xFFB8C5D8.toInt()); setPadding(0, dp(8), 0, dp(8))
         }) else items.take(20).forEach { entry ->
             notificationList.addView(TextView(this).apply {
                 text = entry.display
-                textSize = 11f
+                textSize = scaledSp(11f)
                 setTextColor(Color.WHITE)
                 background = rounded(0xB83B3D42.toInt(), 8)
                 setPadding(dp(12), dp(9), dp(12), dp(9))
@@ -1905,7 +1964,7 @@ class MainActivity : Activity() {
             else -> 0
         }
         text = if (assetName == null) symbol else ""
-        textSize = 20f
+        textSize = scaledSp(20f)
         gravity = Gravity.CENTER
         setTextColor(0xFFF3F3F3.toInt())
         val icon = assetName?.let { windowsTaskbarIcon(it) }
@@ -1932,21 +1991,25 @@ class MainActivity : Activity() {
     private fun launchApp(pkg: String) {
         val app = apps.firstOrNull { it.pkg == pkg }
         val intent = packageManager.getLaunchIntentForPackage(pkg) ?: app?.let {
-            // TV-only apps may expose LEANBACK_LAUNCHER without a regular LAUNCHER intent.
-            Intent(Intent.ACTION_MAIN)
-                .addCategory("android.intent.category.LEANBACK_LAUNCHER")
-                .setComponent(it.component)
+            Intent(Intent.ACTION_MAIN).addCategory("android.intent.category.LEANBACK_LAUNCHER").setComponent(it.component)
         }
-        if (intent != null) {
-            val updatedRecent = LauncherState.appendRecent(recent, pkg)
-            recent.clear(); recent.addAll(updatedRecent)
-            saveState(); renderTaskbarApps()
-            try {
-                startActivity(intent)
-            } catch (_: Exception) {
-                Toast.makeText(this, "Aplikasi tidak dapat dibuka", Toast.LENGTH_SHORT).show()
-            }
-        } else Toast.makeText(this, "Aplikasi tidak dapat dibuka", Toast.LENGTH_SHORT).show()
+        if (intent != null) launchAppIntent(pkg, intent)
+        else Toast.makeText(this, "Aplikasi tidak dapat dibuka", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun launchApp(component: ComponentName) {
+        launchAppIntent(component.packageName, Intent(Intent.ACTION_MAIN).setComponent(component))
+    }
+
+    private fun launchAppIntent(pkg: String, intent: Intent) {
+        val updatedRecent = LauncherState.appendRecent(recent, pkg)
+        recent.clear(); recent.addAll(updatedRecent)
+        saveState(); renderTaskbarApps()
+        try {
+            startActivity(intent)
+        } catch (_: Exception) {
+            Toast.makeText(this, "Aktivitas aplikasi tidak dapat dibuka", Toast.LENGTH_SHORT).show()
+        }
         closePanels()
     }
 
@@ -2161,5 +2224,6 @@ class MainActivity : Activity() {
         cornerRadius = dp(radius).toFloat()
         setStroke(dp(1), 0x45FFFFFF)
     }
+    private fun scaledSp(value: Float): Float = value * uiScale
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density * uiScale + 0.5f).toInt()
 }
