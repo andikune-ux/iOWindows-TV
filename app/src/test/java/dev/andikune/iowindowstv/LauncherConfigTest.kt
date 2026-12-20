@@ -7,6 +7,43 @@ import org.junit.Test
 
 class LauncherConfigTest {
     @Test
+    fun calendarGridStartsOnMondayAndMarksTodayAndSelection() {
+        val month = java.util.Calendar.getInstance().apply {
+            clear()
+            set(2026, java.util.Calendar.DECEMBER, 15)
+        }
+        val today = java.util.Calendar.getInstance().apply {
+            clear()
+            set(2026, java.util.Calendar.DECEMBER, 20)
+        }
+        val selected = java.util.Calendar.getInstance().apply {
+            clear()
+            set(2026, java.util.Calendar.DECEMBER, 25)
+        }.timeInMillis
+
+        val cells = CalendarGridModel.cells(month, today, selected)
+
+        assertEquals(0, cells.first().day)
+        assertEquals(20, cells.first { it.day == 20 }.day)
+        assertTrue(cells.first { it.day == 20 }.isToday)
+        assertTrue(cells.first { it.day == 25 }.isSelected)
+        assertFalse(cells.first { it.day == 19 }.isToday)
+    }
+
+    @Test
+    fun calendarGridHandlesMonthsWithDifferentLengthsAndFirstWeekdays() {
+        val february2026 = java.util.Calendar.getInstance().apply {
+            clear()
+            set(2026, java.util.Calendar.FEBRUARY, 1)
+        }
+        val cells = CalendarGridModel.cells(february2026, february2026, null)
+
+        assertEquals(28, cells.count { it.day != null })
+        assertEquals(6, cells.first { it.day != null }.day)
+        assertEquals(1, cells.count { it.day == null })
+    }
+
+    @Test
     fun wallpaperSamplingUsesPowerOfTwoAndRespectsBounds() {
         assertEquals(1, WallpaperAssetLoader.sampleSize(1280, 720, 1920, 1080))
         assertEquals(2, WallpaperAssetLoader.sampleSize(3840, 2160, 1920, 1080))
