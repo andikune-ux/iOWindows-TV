@@ -526,7 +526,7 @@ class MainActivity : Activity() {
                     if (query.isBlank()) {
                         Toast.makeText(this@MainActivity, "Masukkan kata kunci pencarian", Toast.LENGTH_SHORT).show()
                     } else {
-                        val app = apps.firstOrNull { it.label.contains(query, true) }
+                        val app = LauncherAppCatalog.matching(apps, query).firstOrNull()
                         if (app != null) launchApp(app.component) else {
                             val action = startSearchActions(query).firstOrNull()
                             if (action != null) openSystemAction(action.second)
@@ -1012,21 +1012,8 @@ class MainActivity : Activity() {
         })
     }
 
-    private fun startSearchActions(query: String): List<Pair<String, String>> {
-        if (query.isBlank()) return emptyList()
-        val actions = listOf(
-            "Pengaturan Android" to Settings.ACTION_SETTINGS,
-            "Wi-Fi" to Settings.ACTION_WIFI_SETTINGS,
-            "Bluetooth" to Settings.ACTION_BLUETOOTH_SETTINGS,
-            "Tampilan dan resolusi" to Settings.ACTION_DISPLAY_SETTINGS,
-            "Suara" to Settings.ACTION_SOUND_SETTINGS,
-            "Aksesibilitas" to Settings.ACTION_ACCESSIBILITY_SETTINGS,
-            "Aplikasi terpasang" to Settings.ACTION_APPLICATION_SETTINGS,
-            "Baterai dan daya" to Settings.ACTION_BATTERY_SAVER_SETTINGS,
-            "Akses notifikasi" to Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS
-        )
-        return actions.filter { it.first.contains(query, ignoreCase = true) }
-    }
+    private fun startSearchActions(query: String): List<Pair<String, String>> =
+        StartMenuSearchModel.matchingActions(query)
 
     private fun section(value: String) = TextView(this).apply {
         text = value; textSize = scaledSp(14f); setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
