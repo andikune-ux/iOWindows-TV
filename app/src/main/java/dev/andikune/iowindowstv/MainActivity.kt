@@ -1934,7 +1934,7 @@ class MainActivity : Activity() {
         textSize = scaledSp(20f)
         gravity = Gravity.CENTER
         setTextColor(0xFFF3F3F3.toInt())
-        val icon = assetName?.let { WindowsTaskbarIcon.load(this, it) }
+        val icon = assetName?.let { WindowsTaskbarIcon.load(this@MainActivity, it) }
         if (icon != null) {
             val iconSize = dp(27)
             icon.setBounds(0, 0, iconSize, iconSize)
