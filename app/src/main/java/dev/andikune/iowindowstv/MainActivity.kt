@@ -3,6 +3,7 @@ package dev.andikune.iowindowstv
 import android.annotation.SuppressLint
 
 import android.app.Activity
+import android.app.ActivityOptions
 import android.media.AudioManager
 import android.bluetooth.BluetoothAdapter
 import android.app.role.RoleManager
@@ -12,9 +13,11 @@ import android.content.IntentFilter
 import android.content.ComponentName
 import android.content.SharedPreferences
 import android.content.res.Configuration
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.graphics.Color
+import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.GradientDrawable
@@ -1506,15 +1509,82 @@ class MainActivity : Activity() {
     }
 
     private fun launchAppIntent(pkg: String, intent: Intent) {
-        val updatedRecent = LauncherState.appendRecent(recent, pkg)
-        recent.clear(); recent.addAll(updatedRecent)
-        saveState(); renderTaskbarApps()
+        val unavailableReason = freeformUnavailableReason(intent)
+        if (unavailableReason != null) {
+            showFullScreenFallback(pkg, intent, unavailableReason)
+            return
+        }
+
+        val metrics = resources.displayMetrics
+        val bounds = DesktopWindowPolicy.windowBounds(metrics.widthPixels, metrics.heightPixels)
+        if (bounds == null) {
+            showFullScreenFallback(pkg, intent, "Ukuran layar perangkat tidak dapat digunakan untuk membuat jendela.")
+            return
+        }
+
+        try {
+            val launchOptions = ActivityOptions.makeBasic().setLaunchBounds(
+                Rect(bounds.left, bounds.top, bounds.right, bounds.bottom)
+            )
+            startActivity(intent, launchOptions.toBundle())
+            recordLaunchedApp(pkg)
+            closePanels()
+        } catch (_: Exception) {
+            showFullScreenFallback(
+                pkg,
+                intent,
+                "Android menolak pembukaan aplikasi dalam mode jendela pada perangkat ini."
+            )
+        }
+    }
+
+    private fun freeformUnavailableReason(intent: Intent): String? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) {
+            return "Mode jendela bebas memerlukan Android 7.0 atau lebih baru."
+        }
+        if (!packageManager.hasSystemFeature(PackageManager.FEATURE_FREEFORM_WINDOW_MANAGEMENT)) {
+            return "Perangkat atau firmware Android TV ini tidak menyediakan dukungan jendela bebas."
+        }
+        val activityInfo = packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo
+            ?: return "Aktivitas utama aplikasi tidak dapat dikenali oleh Android."
+        if (activityInfo.resizeMode == ActivityInfo.RESIZE_MODE_UNRESIZEABLE) {
+            return "Aplikasi ini tidak mengizinkan aktivitasnya diubah ukurannya sehingga tidak dapat dibuka sebagai jendela."
+        }
+        return null
+    }
+
+    private fun showFullScreenFallback(pkg: String, intent: Intent, reason: String) {
+        AlertDialog.Builder(this)
+            .setTitle("Tidak dapat dibuka dalam jendela")
+            .setMessage(
+                "$reason\n\nAplikasi ini tidak dapat ditampilkan sebagai jendela di atas desktop iOWindows-TV."
+            )
+            .setPositiveButton("Buka full utuh") { _, _ ->
+                launchAppFullScreen(pkg, intent)
+            }
+            .setNegativeButton("Kembali") { _, _ ->
+                closePanels()
+            }
+            .setCancelable(false)
+            .show()
+    }
+
+    private fun launchAppFullScreen(pkg: String, intent: Intent) {
         try {
             startActivity(intent)
+            recordLaunchedApp(pkg)
+            closePanels()
         } catch (_: Exception) {
             Toast.makeText(this, "Aktivitas aplikasi tidak dapat dibuka", Toast.LENGTH_SHORT).show()
         }
-        closePanels()
+    }
+
+    private fun recordLaunchedApp(pkg: String) {
+        val updatedRecent = LauncherState.appendRecent(recent, pkg)
+        recent.clear()
+        recent.addAll(updatedRecent)
+        saveState()
+        renderTaskbarApps()
     }
 
     private fun openDefaultLauncherSettings() {

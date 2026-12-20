@@ -46,6 +46,8 @@ Minimum SDK 23 (Android 6.0). Launcher memakai intent category HOME, LEANBACK_LA
 - Home launcher dengan taskbar, Start Menu, pencarian, grid aplikasi, fokus awal untuk remote TV, dan daftar aplikasi terbaru dengan urutan yang dipertahankan.
 - Deteksi aplikasi melalui kategori Android TV Leanback dan launcher Android biasa.
 - Peluncuran aplikasi TV-only melalui komponen Leanback.
+- Ikon aplikasi desktop, Start Menu, dan taskbar mencoba membuka aktivitas Android sebenarnya dalam mode freeform di atas desktop jika perangkat mendukungnya dan aktivitas aplikasi dapat diubah ukurannya.
+- Jika Android 7.0+, fitur freeform perangkat, atau dukungan resize aplikasi tidak tersedia, tampilkan dialog penjelasan dengan pilihan **Buka full utuh** atau **Kembali**. Tidak membuat jendela aplikasi tiruan.
 - Favorit yang dapat disematkan, dilepas, dan diurutkan; urutan tersimpan setelah aplikasi ditutup.
 - Wallpaper Windows 11 Bloom sebagai bawaan, dengan pemilih wallpaper gambar kustom.
 - Quick Settings berupa pintasan ke halaman Wi-Fi, Bluetooth, tampilan, suara, dan pengaturan Android.
