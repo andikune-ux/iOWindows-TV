@@ -673,6 +673,7 @@ class MainActivity : Activity() {
         }
         notificationHeader.addView(panelTitle("Notifikasi"), LinearLayout.LayoutParams(0, -2, 1f))
         notificationHeader.addView(taskButton("×", "Bersihkan riwayat notifikasi") {
+            LauncherNotificationListener.dismissAllNotifications()
             getSharedPreferences("launcher_notifications", MODE_PRIVATE).edit()
                 .putString("items", "[]").apply()
             refreshNotifications()
@@ -1729,14 +1730,14 @@ class MainActivity : Activity() {
         notificationList.removeAllViews()
         val accessEnabled = hasNotificationAccess()
         val raw = getSharedPreferences("launcher_notifications", MODE_PRIVATE).getString("items", "[]") ?: "[]"
-        data class NotificationEntry(val display: String, val packageName: String)
+        data class NotificationEntry(val display: String, val packageName: String, val key: String)
         val items = try {
             val array = JSONArray(raw)
             (0 until array.length()).mapNotNull { index ->
                 val item = array.optJSONObject(index)
                 val display = (item?.optString("display") ?: array.optString(index)).trim()
                 display.takeIf { it.isNotBlank() }?.let {
-                    NotificationEntry(it, item?.optString("package").orEmpty())
+                    NotificationEntry(it, item?.optString("package").orEmpty(), item?.optString("key").orEmpty())
                 }
             }
         } catch (_: Exception) { emptyList() }
@@ -1759,7 +1760,8 @@ class MainActivity : Activity() {
                     "Buka aplikasi asal notifikasi: ${entry.display}"
                 } else entry.display
                 if (entry.packageName.isNotBlank()) setOnClickListener {
-                    openNotificationApp(entry.packageName)
+                    if (entry.key.isNotBlank() && LauncherNotificationListener.openNotification(entry.key)) closePanels()
+                    else openNotificationApp(entry.packageName)
                 }
                 setOnFocusChangeListener { view, focused ->
                     view.background = if (focused) focusSurface(0xFF51565E.toInt(), 8)
