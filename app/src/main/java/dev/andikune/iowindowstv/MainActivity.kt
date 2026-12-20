@@ -38,6 +38,8 @@ class MainActivity : Activity() {
     private lateinit var appGrid: GridLayout
     private lateinit var startPanel: LinearLayout
     private lateinit var startContent: LinearLayout
+    private lateinit var startScroll: ScrollView
+    private lateinit var startHeading: View
     private lateinit var quickPanel: LinearLayout
     private lateinit var notificationPanel: LinearLayout
     private lateinit var notificationList: LinearLayout
@@ -323,7 +325,10 @@ class MainActivity : Activity() {
             setPadding(dp(16), 0, dp(16), 0)
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
-                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { renderStart(s?.toString().orEmpty()) }
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                    if (::startHeading.isInitialized) startHeading.visibility = if (s.isNullOrBlank()) View.VISIBLE else View.GONE
+                    renderStart(s?.toString().orEmpty())
+                }
                 override fun afterTextChanged(s: Editable?) = Unit
             })
             setOnEditorActionListener { _, action, _ ->
@@ -333,7 +338,7 @@ class MainActivity : Activity() {
                 } else false
             }
         }
-        val startHeading = LinearLayout(this).apply {
+        startHeading = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             addView(TextView(this@MainActivity).apply {
@@ -342,13 +347,17 @@ class MainActivity : Activity() {
             addView(TextView(this@MainActivity).apply {
                 text = "Semua aplikasi  ›"; textSize = 11f; setTextColor(0xFFE4E4E4.toInt())
                 gravity = Gravity.CENTER; setPadding(dp(10), 0, dp(10), 0); isFocusable = true
-                setOnClickListener { search.setText(""); renderStart("") }
+                setOnClickListener {
+                    search.setText("")
+                    startScroll.post { startScroll.smoothScrollTo(0, startContent.height) }
+                }
             }, LinearLayout.LayoutParams(-2, dp(30)))
         }
         startPanel.addView(search, LinearLayout.LayoutParams(-1, dp(42)).apply { bottomMargin = dp(12) })
         startPanel.addView(startHeading, LinearLayout.LayoutParams(-1, dp(34)).apply { bottomMargin = dp(4) })
         startContent = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        startPanel.addView(ScrollView(this).apply { isFillViewport = true; addView(startContent) }, LinearLayout.LayoutParams(-1, 0, 1f))
+        startScroll = ScrollView(this).apply { isFillViewport = true; addView(startContent) }
+        startPanel.addView(startScroll, LinearLayout.LayoutParams(-1, 0, 1f))
         val footer = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(10), dp(3), dp(5), dp(3)); background = rounded(0xFF353535.toInt(), 4)
@@ -392,7 +401,7 @@ class MainActivity : Activity() {
             }
             cell.addView(TextView(this).apply { text = label; textSize = 12f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD })
             cell.addView(TextView(this).apply { text = subtitle; textSize = 9f; setTextColor(0xFFE0E0E0.toInt()) })
-            cell.layoutParams = GridLayout.LayoutParams().apply { width = dp(154); height = dp(58); setMargins(dp(3), dp(3), dp(3), dp(3)) }
+            cell.layoutParams = GridLayout.LayoutParams().apply { width = dp(148); height = dp(58); setMargins(dp(3), dp(3), dp(3), dp(3)) }
             quickTiles.addView(cell)
         }
         quickTile("Wi-Fi", "Jaringan nirkabel", Settings.ACTION_WIFI_SETTINGS, false)
