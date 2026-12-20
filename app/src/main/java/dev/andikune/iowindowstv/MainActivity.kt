@@ -45,6 +45,9 @@ class MainActivity : Activity() {
     private lateinit var notificationPanel: LinearLayout
     private lateinit var notificationList: LinearLayout
     private lateinit var notificationAccessButton: TextView
+    private lateinit var calendarMonthTitle: TextView
+    private lateinit var calendarGrid: GridLayout
+    private var calendarMonthOffset = 0
     private lateinit var search: EditText
     private lateinit var clock: TextView
     private lateinit var taskbarApps: LinearLayout
@@ -478,22 +481,70 @@ class MainActivity : Activity() {
     }
 
     private fun buildCalendar(): View {
-        val now = Calendar.getInstance()
-        val month = Calendar.getInstance().apply { set(now.get(Calendar.YEAR), now.get(Calendar.MONTH), 1) }
-        val offset = (month.get(Calendar.DAY_OF_WEEK) + 5) % 7
-        val grid = GridLayout(this).apply { columnCount = 7; useDefaultMargins = false }
-        listOf("S", "S", "R", "K", "J", "S", "M").forEach { grid.addView(calendarCell(it, false, true)) }
-        repeat(offset) { grid.addView(calendarCell("", false)) }
-        for (day in 1..month.getActualMaximum(Calendar.DAY_OF_MONTH)) {
-            grid.addView(calendarCell(day.toString(), day == now.get(Calendar.DAY_OF_MONTH)))
-        }
-        return LinearLayout(this).apply {
+        val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(TextView(this@MainActivity).apply {
-                text = SimpleDateFormat("MMMM yyyy", Locale.getDefault()).format(now.time)
-                textSize = 14f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
-            })
-            addView(grid)
+            setPadding(0, dp(2), 0, dp(8))
+        }
+        val monthHeader = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        calendarMonthTitle = TextView(this).apply {
+            textSize = 14f
+            setTextColor(Color.WHITE)
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        fun monthButton(symbol: String, description: String, delta: Int): TextView =
+            TextView(this).apply {
+                text = symbol
+                textSize = 21f
+                gravity = Gravity.CENTER
+                setTextColor(Color.WHITE)
+                contentDescription = description
+                isFocusable = true
+                isClickable = true
+                background = rounded(0x003A3D42, 6)
+                setOnClickListener {
+                    calendarMonthOffset = (calendarMonthOffset + delta).coerceIn(-120, 120)
+                    renderCalendarMonth()
+                }
+                setOnFocusChangeListener { view, focused ->
+                    view.background = if (focused) rounded(0xFF45494F.toInt(), 6) else rounded(0x003A3D42, 6)
+                }
+            }
+        monthHeader.addView(calendarMonthTitle, LinearLayout.LayoutParams(0, dp(36), 1f))
+        monthHeader.addView(monthButton("‹", "Bulan sebelumnya", -1), LinearLayout.LayoutParams(dp(36), dp(36)))
+        monthHeader.addView(monthButton("›", "Bulan berikutnya", 1), LinearLayout.LayoutParams(dp(36), dp(36)))
+        calendarGrid = GridLayout(this).apply {
+            columnCount = 7
+            useDefaultMargins = false
+        }
+        container.addView(monthHeader, LinearLayout.LayoutParams(-1, dp(36)))
+        container.addView(calendarGrid, LinearLayout.LayoutParams(-1, -2))
+        renderCalendarMonth()
+        return container
+    }
+
+    private fun renderCalendarMonth() {
+        if (!::calendarMonthTitle.isInitialized || !::calendarGrid.isInitialized) return
+        val today = Calendar.getInstance()
+        val month = Calendar.getInstance().apply {
+            set(Calendar.DAY_OF_MONTH, 1)
+            add(Calendar.MONTH, calendarMonthOffset)
+        }
+        calendarMonthTitle.text = SimpleDateFormat("MMMM yyyy", Locale.getDefault()).format(month.time)
+        calendarGrid.removeAllViews()
+        listOf("Sn", "Sl", "Rb", "Km", "Jm", "Sb", "Mg").forEach {
+            calendarGrid.addView(calendarCell(it, false, true))
+        }
+        val offset = (month.get(Calendar.DAY_OF_WEEK) + 5) % 7
+        repeat(offset) { calendarGrid.addView(calendarCell("", false)) }
+        for (day in 1..month.getActualMaximum(Calendar.DAY_OF_MONTH)) {
+            val isToday = month.get(Calendar.YEAR) == today.get(Calendar.YEAR) &&
+                month.get(Calendar.MONTH) == today.get(Calendar.MONTH) &&
+                day == today.get(Calendar.DAY_OF_MONTH)
+            calendarGrid.addView(calendarCell(day.toString(), isToday))
         }
     }
 
