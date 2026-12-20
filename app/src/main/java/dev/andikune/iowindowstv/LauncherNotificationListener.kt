@@ -7,9 +7,38 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 class LauncherNotificationListener : NotificationListenerService() {
+    companion object {
+        @Volatile private var connectedService: LauncherNotificationListener? = null
+
+        fun openNotification(key: String): Boolean {
+            if (key.isBlank()) return false
+            val service = connectedService ?: return false
+            val notification = service.activeNotifications?.firstOrNull { it.key == key }?.notification ?: return false
+            return try {
+                notification.contentIntent?.send()
+                notification.contentIntent != null
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        fun dismissAllNotifications() {
+            val service = connectedService ?: return
+            service.activeNotifications?.forEach { sbn ->
+                runCatching { service.cancelNotification(sbn.key) }
+            }
+        }
+    }
+
     override fun onListenerConnected() {
         super.onListenerConnected()
+        connectedService = this
         activeNotifications?.forEach { storeNotification(it) }
+    }
+
+    override fun onDestroy() {
+        if (connectedService === this) connectedService = null
+        super.onDestroy()
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
