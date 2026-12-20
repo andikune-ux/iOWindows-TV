@@ -11,4 +11,7 @@ internal object LauncherPanelState {
         if (requested !in START..NOTIFICATIONS) return current
         return if (current == requested) CLOSED else requested
     }
+
+    fun isVisible(panel: Int, activePanel: Int): Boolean =
+        panel in START..NOTIFICATIONS && panel == activePanel
 }
