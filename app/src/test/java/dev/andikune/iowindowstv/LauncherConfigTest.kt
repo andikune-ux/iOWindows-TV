@@ -157,12 +157,31 @@ class LauncherConfigTest {
     }
 
     @Test
-    fun notificationCenterUsesWindowsPanelPlacementProfile() {
-        val panel = LauncherPanelLayout.notificationCenter
-        assertEquals(390, panel.widthDp)
-        assertEquals(570, panel.heightDp)
-        assertEquals(90, panel.rightMarginDp)
-        assertEquals(88, panel.bottomMarginDp)
+    fun panelProfilesKeepExpectedDimensionsAndAnchors() {
+        val start = LauncherPanelLayout.startMenu
+        assertEquals(640, start.widthDp)
+        assertEquals(620, start.heightDp)
+        assertEquals(56, start.bottomMarginDp)
+
+        val quick = LauncherPanelLayout.quickSettings
+        assertEquals(350, quick.widthDp)
+        assertEquals(-2, quick.heightDp)
+        assertEquals(12, quick.rightMarginDp)
+        assertEquals(56, quick.bottomMarginDp)
+
+        val notifications = LauncherPanelLayout.notificationCenter
+        assertEquals(390, notifications.widthDp)
+        assertEquals(560, notifications.heightDp)
+        assertEquals(12, notifications.rightMarginDp)
+        assertEquals(56, notifications.bottomMarginDp)
+    }
+
+    @Test
+    fun panelProfilesClampToSmallDisplaysWithoutInvalidDimensions() {
+        assertEquals(320, LauncherPanelLayout.startMenu.widthWithin(320))
+        assertEquals(1, LauncherPanelLayout.quickSettings.widthWithin(0))
+        assertEquals(240, LauncherPanelLayout.notificationCenter.heightWithin(240))
+        assertEquals(-2, LauncherPanelLayout.quickSettings.heightWithin(240))
     }
 
     @Test
