@@ -36,6 +36,7 @@ import java.util.Locale
 class MainActivity : Activity() {
     private lateinit var root: FrameLayout
     private lateinit var appGrid: GridLayout
+    private lateinit var desktopWidgets: LinearLayout
     private lateinit var startPanel: LinearLayout
     private lateinit var startContent: LinearLayout
     private lateinit var startScroll: ScrollView
@@ -170,6 +171,9 @@ class MainActivity : Activity() {
         }
         content.addView(appGrid, LinearLayout.LayoutParams(dp(206), -1))
         root.addView(content, FrameLayout.LayoutParams(dp(230), -1, Gravity.TOP or Gravity.START))
+        desktopWidgets = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.TOP; setPadding(dp(8), dp(18), dp(18), dp(8)) }
+        root.addView(desktopWidgets, FrameLayout.LayoutParams(dp(292), -2, Gravity.TOP or Gravity.END))
+        renderDesktopWidgets()
         buildTaskbar()
         buildStartPanel()
         buildQuickPanel()
@@ -186,7 +190,7 @@ class MainActivity : Activity() {
         // Bar transparan bergaya Windows 11; ikon lokal agar tidak membutuhkan jaringan.
         val bar = FrameLayout(this).apply {
             // Taskbar translucent Windows 11 surface; full-width strip with centered controls.
-            background = rounded(0xC91C1C1C.toInt(), 0)
+            background = panelSurface(0xD91C1E22.toInt(), 0)
             setPadding(dp(8), dp(1), dp(8), dp(1))
             elevation = dp(16).toFloat()
         }
@@ -310,7 +314,7 @@ class MainActivity : Activity() {
         startPanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(26), dp(22), dp(26), dp(18))
-            background = rounded(0xF22B2B2B.toInt(), 8)
+            background = panelSurface(0xF22B2D30.toInt(), 8)
             visibility = View.GONE
             elevation = dp(22).toFloat()
         }
@@ -376,7 +380,7 @@ class MainActivity : Activity() {
     private fun buildQuickPanel() {
         quickPanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(16), dp(16), dp(14))
-            background = rounded(0xF2383838.toInt(), 8); visibility = View.GONE; elevation = dp(22).toFloat()
+            background = panelSurface(0xF22B2D30.toInt(), 8); visibility = View.GONE; elevation = dp(24).toFloat()
         }
         val quickHeading = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
@@ -408,6 +412,8 @@ class MainActivity : Activity() {
         quickTile("Bluetooth", "Perangkat terdekat", Settings.ACTION_BLUETOOTH_SETTINGS, false)
         quickTile("Tampilan", "Layar dan resolusi", Settings.ACTION_DISPLAY_SETTINGS, false)
         quickTile("Suara", "Output audio", Settings.ACTION_SOUND_SETTINGS, false)
+        quickTile("Tampilan", "Resolusi dan layar", Settings.ACTION_DISPLAY_SETTINGS, false)
+        quickTile("Aplikasi", "Kelola aplikasi", Settings.ACTION_APPLICATION_SETTINGS, false)
         quickPanel.addView(quickTiles, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         quickPanel.addView(View(this).apply { setBackgroundColor(0x44FFFFFF) }, LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(10); bottomMargin = dp(8) })
         quickPanel.addView(TextView(this).apply {
@@ -422,7 +428,7 @@ class MainActivity : Activity() {
     private fun buildNotificationPanel() {
         notificationPanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(16), dp(18), dp(14))
-            background = rounded(0xF2383838.toInt(), 8); visibility = View.GONE; elevation = dp(22).toFloat()
+            background = panelSurface(0xF22B2D30.toInt(), 8); visibility = View.GONE; elevation = dp(24).toFloat()
         }
         notificationPanel.addView(TextView(this).apply {
             text = SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(Date())
@@ -462,7 +468,7 @@ class MainActivity : Activity() {
         val month = Calendar.getInstance().apply { set(now.get(Calendar.YEAR), now.get(Calendar.MONTH), 1) }
         val offset = (month.get(Calendar.DAY_OF_WEEK) + 5) % 7
         val grid = GridLayout(this).apply { columnCount = 7; useDefaultMargins = false }
-        listOf("M", "S", "S", "R", "K", "J", "S").forEach { grid.addView(calendarCell(it, false, true)) }
+        listOf("S", "S", "R", "K", "J", "S", "M").forEach { grid.addView(calendarCell(it, false, true)) }
         repeat(offset) { grid.addView(calendarCell("", false)) }
         for (day in 1..month.getActualMaximum(Calendar.DAY_OF_MONTH)) {
             grid.addView(calendarCell(day.toString(), day == now.get(Calendar.DAY_OF_MONTH)))
@@ -686,15 +692,86 @@ class MainActivity : Activity() {
             }.show()
     }
 
+
+    private fun selectedDesktopWidgets(): List<String> {
+        val saved = prefs.getString("desktop_widgets", null)
+        if (saved.isNullOrBlank()) return DesktopWidgetCatalog.defaults
+        return runCatching {
+            val array = JSONArray(saved)
+            DesktopWidgetCatalog.sanitize((0 until array.length()).map { array.optString(it) })
+        }.getOrDefault(DesktopWidgetCatalog.defaults)
+    }
+
+    private fun showWidgetSettings() {
+        val widgets = DesktopWidgetCatalog.items
+        val selected = selectedDesktopWidgets().toMutableSet()
+        val labels = widgets.map { it.label }.toTypedArray()
+        val checked = BooleanArray(widgets.size) { widgets[it].id in selected }
+        AlertDialog.Builder(this)
+            .setTitle("Widget desktop")
+            .setMultiChoiceItems(labels, checked) { _, which, isChecked ->
+                val id = widgets[which].id
+                if (isChecked) selected.add(id) else selected.remove(id)
+            }
+            .setPositiveButton("Terapkan") { _, _ ->
+                val ordered = widgets.map { it.id }.filter { it in selected }
+                val json = JSONArray().apply { ordered.forEach { put(it) } }
+                prefs.edit().putString("desktop_widgets", json.toString()).apply()
+                renderDesktopWidgets()
+            }
+            .setNegativeButton("Batal", null)
+            .show()
+    }
+
+    private fun renderDesktopWidgets() {
+        if (!::desktopWidgets.isInitialized) return
+        desktopWidgets.removeAllViews()
+        selectedDesktopWidgets().forEach { id ->
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(14), dp(11), dp(14), dp(11))
+                background = panelSurface(0xD92A3039.toInt(), 12)
+                isFocusable = true
+                setOnFocusChangeListener { v, focused ->
+                    v.alpha = if (focused) 1f else 0.94f
+                    v.scaleX = if (focused) 1.015f else 1f
+                    v.scaleY = if (focused) 1.015f else 1f
+                }
+            }
+            val title = DesktopWidgetCatalog.items.first { it.id == id }.label
+            card.addView(TextView(this).apply {
+                text = title; textSize = 12f; typeface = Typeface.DEFAULT_BOLD
+                setTextColor(0xFFF4F6FA.toInt())
+            })
+            val detail = when (id) {
+                "clock" -> SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+                "calendar" -> SimpleDateFormat("EEEE, d MMMM yyyy", Locale.getDefault()).format(Date())
+                "device" -> "Android ${Build.VERSION.RELEASE} · API ${Build.VERSION.SDK_INT}\n${Build.MODEL}"
+                "settings" -> "Wi-Fi · Bluetooth · Tampilan · Suara"
+                else -> ""
+            }
+            card.addView(TextView(this).apply {
+                text = detail; textSize = 11f; setTextColor(0xFFD8DEE8.toInt())
+                setPadding(0, dp(6), 0, 0)
+            })
+            if (id == "settings") {
+                card.isClickable = true
+                card.setOnClickListener { togglePanel(2) }
+            }
+            desktopWidgets.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+        }
+    }
+
     private fun showLauncherSettings() {
         AlertDialog.Builder(this).setTitle("Pengaturan iOWindows TV")
-            .setItems(arrayOf("Ganti wallpaper", "Kelola aplikasi favorit", "Pilih launcher default", "Pengaturan Android", "Akses notifikasi")) { _, which ->
+            .setItems(arrayOf("Widget desktop", "Ganti wallpaper", "Kelola aplikasi favorit", "Pilih launcher default", "Pengaturan Android", "Akses notifikasi")) { _, which ->
                 when (which) {
-                    0 -> showWallpapers()
-                    1 -> showFavorites()
-                    2 -> openDefaultLauncherSettings()
-                    3 -> openSettings()
-                    4 -> openSystemAction(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+                    0 -> showWidgetSettings()
+                    1 -> showWallpapers()
+                    2 -> showFavorites()
+                    3 -> openDefaultLauncherSettings()
+                    4 -> openSettings()
+                    5 -> openSystemAction(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
                 }
             }.show()
     }
@@ -895,7 +972,7 @@ class MainActivity : Activity() {
         }) else items.take(4).forEach { value ->
             notificationList.addView(TextView(this).apply {
                 text = value; textSize = 11f; setTextColor(Color.WHITE)
-                background = rounded(0xFF303B50.toInt(), 10); setPadding(dp(9), dp(7), dp(9), dp(7))
+                background = rounded(0xB83B3D42.toInt(), 8); setPadding(dp(12), dp(9), dp(12), dp(9))
             }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(5) })
         }
         updateNotificationAccessButton()
@@ -1048,6 +1125,14 @@ class MainActivity : Activity() {
 
     private fun rounded(color: Int, radius: Int) = GradientDrawable().apply {
         setColor(color); cornerRadius = dp(radius).toFloat()
+    }
+
+    private fun panelSurface(color: Int, radius: Int) = GradientDrawable(
+        GradientDrawable.Orientation.TOP_BOTTOM,
+        intArrayOf(color, (color and 0x00FFFFFF) or 0xE91C1E22.toInt())
+    ).apply {
+        cornerRadius = dp(radius).toFloat()
+        setStroke(dp(1), 0x35FFFFFF)
     }
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density * uiScale + 0.5f).toInt()
 }
