@@ -496,7 +496,7 @@ class MainActivity : Activity() {
             elevation = dp(22).toFloat()
         }
         search = EditText(this).apply {
-            hint = "Cari aplikasi, pengaturan, dan dokumen"
+            hint = "Cari aplikasi atau pengaturan"
             textSize = 14f
             isSingleLine = true
             imeOptions = EditorInfo.IME_ACTION_SEARCH
