@@ -61,6 +61,7 @@ class MainActivity : Activity() {
     private lateinit var notificationDate: TextView
     private lateinit var notificationYear: TextView
     private var calendarMonthOffset = 0
+    private var selectedCalendarDateMillis: Long? = null
     private lateinit var search: EditText
     private lateinit var clock: TextView
     private lateinit var taskbarApps: LinearLayout
@@ -131,6 +132,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = getSharedPreferences("launcher_settings", MODE_PRIVATE)
+        selectedCalendarDateMillis = prefs.getLong("calendar_selected_date", -1L).takeIf { it >= 0L }
         val metrics = resources.displayMetrics
         val screenWidthDp = metrics.widthPixels / metrics.density
         val screenHeightDp = metrics.heightPixels / metrics.density
@@ -271,8 +273,9 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(dp(38), dp(46)))
         systemTray.addView(taskButton("♫", "Kontrol volume") { showVolumeControl() },
             LinearLayout.LayoutParams(dp(36), dp(46)))
-        systemTray.addView(taskButton("▰", "Status baterai dan pengaturan daya") { showBatteryOptions() },
-            LinearLayout.LayoutParams(dp(36), dp(46)))
+        val batteryButton = taskButton("▰", "Status baterai dan pengaturan daya") { showBatteryOptions() }
+        batteryButton.visibility = if (batteryStatusAvailable()) View.VISIBLE else View.GONE
+        systemTray.addView(batteryButton, LinearLayout.LayoutParams(dp(36), dp(46)))
         systemTray.addView(taskButton("◉", "Kalender dan notifikasi") { togglePanel(3) },
             LinearLayout.LayoutParams(dp(38), dp(46)))
         clock = TextView(this).apply {
@@ -764,24 +767,32 @@ class MainActivity : Activity() {
         }
         val offset = (month.get(Calendar.DAY_OF_WEEK) + 5) % 7
         repeat(offset) { calendarGrid.addView(calendarCell("", false)) }
+        val selectedDate = selectedCalendarDateMillis?.let { Calendar.getInstance().apply { timeInMillis = it } }
         for (day in 1..month.getActualMaximum(Calendar.DAY_OF_MONTH)) {
             val isToday = month.get(Calendar.YEAR) == today.get(Calendar.YEAR) &&
                 month.get(Calendar.MONTH) == today.get(Calendar.MONTH) &&
                 day == today.get(Calendar.DAY_OF_MONTH)
             val dayDate = (month.clone() as Calendar).apply { set(Calendar.DAY_OF_MONTH, day) }
-            calendarGrid.addView(calendarCell(day.toString(), isToday, date = dayDate))
+            val isSelected = selectedDate != null &&
+                selectedDate.get(Calendar.YEAR) == dayDate.get(Calendar.YEAR) &&
+                selectedDate.get(Calendar.MONTH) == dayDate.get(Calendar.MONTH) &&
+                selectedDate.get(Calendar.DAY_OF_MONTH) == dayDate.get(Calendar.DAY_OF_MONTH)
+            calendarGrid.addView(calendarCell(day.toString(), isToday, date = dayDate, selected = isSelected))
         }
     }
 
-    private fun calendarCell(value: String, today: Boolean, heading: Boolean = false, date: Calendar? = null) = TextView(this).apply {
+    private fun calendarCell(value: String, today: Boolean, heading: Boolean = false, date: Calendar? = null, selected: Boolean = false) = TextView(this).apply {
         text = value; textSize = if (heading) 9f else 10f; gravity = Gravity.CENTER
         setTextColor(when { today || date != null -> Color.WHITE; heading -> 0xFFBDBDBD.toInt(); else -> 0xFFE6E6E6.toInt() })
         if (today) background = rounded(0xFF0067C0.toInt(), 18)
+        if (selected) background = rounded(0xFF2D7DCE.toInt(), 18)
         if (date != null) {
             isFocusable = true
             isClickable = true
             contentDescription = SimpleDateFormat("EEEE, d MMMM yyyy", Locale("id", "ID")).format(date.time)
             setOnClickListener {
+                selectedCalendarDateMillis = date.timeInMillis
+                prefs.edit().putLong("calendar_selected_date", date.timeInMillis).apply()
                 val selected = SimpleDateFormat("EEEE, d MMMM yyyy", Locale("id", "ID")).format(date.time)
                 Toast.makeText(this@MainActivity, selected, Toast.LENGTH_SHORT).show()
                 for (index in 0 until calendarGrid.childCount) {
@@ -1901,6 +1912,8 @@ class MainActivity : Activity() {
             setCompoundDrawables(null, icon, null, null)
         } else if (fallbackRes != 0) {
             setCompoundDrawablesWithIntrinsicBounds(0, fallbackRes, 0, 0)
+        } else if (assetName != null) {
+            text = symbol
         }
         compoundDrawablePadding = 0
         background = null
