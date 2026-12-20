@@ -14,6 +14,8 @@ import android.graphics.Typeface
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -42,6 +44,7 @@ class MainActivity : Activity() {
     private lateinit var startScroll: ScrollView
     private lateinit var startHeading: View
     private lateinit var quickPanel: LinearLayout
+    private lateinit var quickWifiStatus: TextView
     private lateinit var notificationPanel: LinearLayout
     private lateinit var notificationList: LinearLayout
     private lateinit var notificationAccessButton: TextView
@@ -544,7 +547,10 @@ class MainActivity : Activity() {
                     text = label; textSize = 12f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
                 })
                 addView(TextView(this@MainActivity).apply {
-                    text = subtitle; textSize = 9f; setTextColor(0xFFE0E0E0.toInt())
+                    text = if (label == "Wi-Fi") wifiConnectionLabel() else subtitle
+                    textSize = 9f
+                    setTextColor(if (label == "Wi-Fi" && wifiIsConnected()) 0xFF9CCBFA.toInt() else 0xFFE0E0E0.toInt())
+                    if (label == "Wi-Fi") quickWifiStatus = this
                 })
             }, LinearLayout.LayoutParams(0, -2, 1f))
             cell.layoutParams = GridLayout.LayoutParams().apply { width = dp(148); height = dp(58); setMargins(dp(3), dp(3), dp(3), dp(3)) }
@@ -1343,7 +1349,14 @@ class MainActivity : Activity() {
         notificationPanel.visibility = if (activePanel == 3) View.VISIBLE else View.GONE
         when (activePanel) {
             1 -> { search.setText(""); renderStart(""); search.requestFocus() }
-            2 -> quickPanel.getChildAt(1)?.requestFocus()
+            2 -> {
+                if (::quickWifiStatus.isInitialized) {
+                    val connected = wifiIsConnected()
+                    quickWifiStatus.text = wifiConnectionLabel()
+                    quickWifiStatus.setTextColor(if (connected) 0xFF9CCBFA.toInt() else 0xFFE0E0E0.toInt())
+                }
+                quickPanel.getChildAt(1)?.requestFocus()
+            }
             3 -> {
                 updateNotificationDate()
                 renderCalendarMonth()
@@ -1443,6 +1456,20 @@ class MainActivity : Activity() {
             openSystemAction(Settings.ACTION_HOME_SETTINGS)
         }
     }
+
+    private fun wifiIsConnected(): Boolean {
+        return try {
+            val connectivity = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
+            val network = connectivity.activeNetwork ?: return false
+            val capabilities = connectivity.getNetworkCapabilities(network) ?: return false
+            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun wifiConnectionLabel(): String =
+        if (wifiIsConnected()) "Terhubung ke jaringan Wi-Fi" else "Tidak terhubung ke Wi-Fi"
 
     private fun openSystemAction(action: String) {
         try { startActivity(Intent(action)); closePanels() } catch (_: Exception) { openSettings() }
