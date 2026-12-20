@@ -7,6 +7,20 @@ import org.junit.Test
 
 class LauncherConfigTest {
     @Test
+    fun fileManagerAcceptsSafeNamesAndRejectsInvalidPathNames() {
+        assertTrue(WindowsFileManagerRules.isValidName("Dokumen"))
+        assertTrue(WindowsFileManagerRules.isValidName("Foto liburan 2026"))
+        assertFalse(WindowsFileManagerRules.isValidName(""))
+        assertFalse(WindowsFileManagerRules.isValidName("   "))
+        assertFalse(WindowsFileManagerRules.isValidName("."))
+        assertFalse(WindowsFileManagerRules.isValidName(".."))
+        assertFalse(WindowsFileManagerRules.isValidName("../Dokumen"))
+        assertFalse(WindowsFileManagerRules.isValidName("folder/nested"))
+        assertFalse(WindowsFileManagerRules.isValidName("folder\\nested"))
+        assertFalse(WindowsFileManagerRules.isValidName("x".repeat(256)))
+    }
+
+    @Test
     fun calendarGridStartsOnMondayAndMarksTodayAndSelection() {
         val month = java.util.Calendar.getInstance().apply {
             clear()
