@@ -192,6 +192,14 @@ class LauncherConfigTest {
     }
 
     @Test
+    fun launcherPanelVisibilityAllowsOnlyTheActiveKnownPanel() {
+        assertTrue(LauncherPanelState.isVisible(LauncherPanelState.START, LauncherPanelState.START))
+        assertFalse(LauncherPanelState.isVisible(LauncherPanelState.QUICK_SETTINGS, LauncherPanelState.START))
+        assertFalse(LauncherPanelState.isVisible(99, LauncherPanelState.START))
+        assertFalse(LauncherPanelState.isVisible(LauncherPanelState.START, 99))
+    }
+
+    @Test
     fun launcherPanelStateIgnoresUnknownPanelIds() {
         assertEquals(LauncherPanelState.START, LauncherPanelState.toggle(LauncherPanelState.START, 99))
     }
