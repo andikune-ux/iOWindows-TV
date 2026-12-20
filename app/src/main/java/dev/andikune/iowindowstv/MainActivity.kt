@@ -1089,7 +1089,7 @@ class MainActivity : Activity() {
     private fun showAppActions(app: AppEntry) {
         val exists = pinned.contains(app.pkg)
         val activities = apps.filter { it.pkg == app.pkg }
-        val alternateLabel = "Pilih aktivitas lain (\${activities.size})"
+        val alternateLabel = "Pilih aktivitas lain (${activities.size})"
         val actions = mutableListOf(if (exists) "Lepas dari Start" else "Sematkan ke Start")
         if (activities.size > 1) actions.add(alternateLabel)
         actions.add("Info aplikasi")
@@ -1101,7 +1101,7 @@ class MainActivity : Activity() {
                         pinned.clear(); pinned.addAll(updatedPins)
                         saveState(); renderHome(); renderStart(search.text.toString())
                     }
-                    alternateLabel -> AlertDialog.Builder(this).setTitle("Aktivitas \${app.label}")
+                    alternateLabel -> AlertDialog.Builder(this).setTitle("Aktivitas ${app.label}")
                         .setItems(activities.map { it.component.className.substringAfterLast('.') }.toTypedArray()) { _, selected ->
                             activities.getOrNull(selected)?.let { launchApp(it.component) }
                         }.show()
