@@ -455,7 +455,7 @@ class MainActivity : Activity() {
         startPanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(26), dp(22), dp(26), dp(18))
-            background = panelSurface(0xF22B2D30.toInt(), 8)
+            background = panelSurface(0xE82B2D30.toInt(), 8)
             visibility = View.GONE
             elevation = dp(22).toFloat()
         }
@@ -522,7 +522,7 @@ class MainActivity : Activity() {
     private fun buildQuickPanel() {
         quickPanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(16), dp(16), dp(14))
-            background = panelSurface(0xF22B2D30.toInt(), 8); visibility = View.GONE; elevation = dp(24).toFloat()
+            background = panelSurface(0xE82B2D30.toInt(), 8); visibility = View.GONE; elevation = dp(24).toFloat()
         }
         val quickHeading = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
@@ -596,7 +596,7 @@ class MainActivity : Activity() {
     private fun buildNotificationPanel() {
         notificationPanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(16), dp(18), dp(14))
-            background = panelSurface(0xF22B2D30.toInt(), 8); visibility = View.GONE; elevation = dp(24).toFloat()
+            background = panelSurface(0xE82B2D30.toInt(), 8); visibility = View.GONE; elevation = dp(24).toFloat()
         }
         notificationDate = TextView(this).apply {
             textSize = 15f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
@@ -1648,10 +1648,10 @@ class MainActivity : Activity() {
 
     private fun panelSurface(color: Int, radius: Int) = GradientDrawable(
         GradientDrawable.Orientation.TOP_BOTTOM,
-        intArrayOf(color, (color and 0x00FFFFFF) or 0xE91C1E22.toInt())
+        intArrayOf(color, (color and 0x00FFFFFF) or 0xE01C1E22.toInt())
     ).apply {
         cornerRadius = dp(radius).toFloat()
-        setStroke(dp(1), 0x35FFFFFF)
+        setStroke(dp(1), 0x45FFFFFF)
     }
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density * uiScale + 0.5f).toInt()
 }
