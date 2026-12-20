@@ -1819,7 +1819,7 @@ class MainActivity : Activity() {
             panel.alpha = 1f
             panel.translationY = 0f
         }
-        activePanel = if (activePanel == which) 0 else which
+        activePanel = LauncherPanelState.toggle(activePanel, which)
         startPanel.visibility = if (activePanel == 1) View.VISIBLE else View.GONE
         quickPanel.visibility = if (activePanel == 2) View.VISIBLE else View.GONE
         notificationPanel.visibility = if (activePanel == 3) View.VISIBLE else View.GONE
