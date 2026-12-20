@@ -221,6 +221,55 @@ import java.util.Locale
             }, LinearLayout.LayoutParams(dp(34), dp(34)))
         }
         quickPanel.addView(volumeRow, LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(4) })
+
+        // Kecerahan layar: memerlukan izin WRITE_SETTINGS dari Android.
+        val canWriteBrightness = Settings.System.canWrite(this)
+        val brightnessRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(8), dp(2), dp(8), dp(2))
+            val brightnessLabel = TextView(this@buildQuickPanel).apply {
+                text = if (canWriteBrightness) "Kecerahan" else "Izinkan kecerahan"
+                textSize = scaledSp(10f)
+                setTextColor(Color.WHITE)
+                minWidth = dp(88)
+                isFocusable = true
+                setOnClickListener {
+                    if (!Settings.System.canWrite(this@buildQuickPanel)) {
+                        try {
+                            startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS).apply {
+                                data = Uri.parse("package:$packageName")
+                            })
+                        } catch (_: Exception) {
+                            Toast.makeText(this@buildQuickPanel, "Izin kecerahan tidak tersedia pada perangkat ini", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }
+            }
+            addView(brightnessLabel)
+            addView(SeekBar(this@buildQuickPanel).apply {
+                max = 255
+                progress = try {
+                    Settings.System.getInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS, 128).coerceIn(1, 255)
+                } catch (_: Exception) { 128 }
+                isEnabled = canWriteBrightness
+                contentDescription = "Atur kecerahan layar"
+                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
+                        if (fromUser && Settings.System.canWrite(this@buildQuickPanel)) {
+                            try {
+                                Settings.System.putInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS, progress.coerceAtLeast(1))
+                            } catch (_: Exception) {
+                                Toast.makeText(this@buildQuickPanel, "Kecerahan tidak dapat diubah oleh firmware ini", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    }
+                    override fun onStartTrackingTouch(seekBar: SeekBar) = Unit
+                    override fun onStopTrackingTouch(seekBar: SeekBar) = Unit
+                })
+            }, LinearLayout.LayoutParams(0, dp(34), 1f))
+        }
+        quickPanel.addView(brightnessRow, LinearLayout.LayoutParams(-1, dp(40)).apply { topMargin = dp(2) })
         quickPanel.addView(TextView(this).apply {
             text = "▰  " + batteryStatusLabel() + "   ›"
             textSize = scaledSp(10f)
