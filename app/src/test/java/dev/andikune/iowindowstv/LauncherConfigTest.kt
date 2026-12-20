@@ -157,6 +157,15 @@ class LauncherConfigTest {
     }
 
     @Test
+    fun notificationCenterUsesWindowsPanelPlacementProfile() {
+        val panel = LauncherPanelLayout.notificationCenter
+        assertEquals(390, panel.widthDp)
+        assertEquals(570, panel.heightDp)
+        assertEquals(90, panel.rightMarginDp)
+        assertEquals(88, panel.bottomMarginDp)
+    }
+
+    @Test
     fun launcherPanelStateOpensSwitchesAndClosesPanels() {
         assertEquals(LauncherPanelState.START, LauncherPanelState.toggle(LauncherPanelState.CLOSED, LauncherPanelState.START))
         assertEquals(LauncherPanelState.QUICK_SETTINGS, LauncherPanelState.toggle(LauncherPanelState.START, LauncherPanelState.QUICK_SETTINGS))
