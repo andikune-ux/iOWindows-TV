@@ -22,6 +22,9 @@ internal object LauncherAppCatalog {
         return entries.filter { it.label.contains(normalized, ignoreCase = true) }
     }
 
-    fun installedPackages(entries: List<LauncherAppEntry>): Set<String> =
-        entries.mapTo(LinkedHashSet()) { it.pkg }
+    fun matchesLabel(label: String, query: String): Boolean =
+        query.isBlank() || label.contains(query.trim(), ignoreCase = true)
+
+    fun sortedLabels(labels: List<String>, locale: Locale): List<String> =
+        labels.sortedBy { it.lowercase(locale) }
 }
