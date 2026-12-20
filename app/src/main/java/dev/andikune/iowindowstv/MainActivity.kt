@@ -1595,10 +1595,30 @@ class MainActivity : Activity() {
     private fun closePanels() {
         activePanel = 0
         handler.removeCallbacks(notificationRefreshTask)
-        if (::startPanel.isInitialized) startPanel.visibility = View.GONE
-        if (::quickPanel.isInitialized) quickPanel.visibility = View.GONE
-        if (::notificationPanel.isInitialized) notificationPanel.visibility = View.GONE
-        root.requestFocus()
+        val visiblePanels = listOfNotNull(
+            if (::startPanel.isInitialized && startPanel.visibility == View.VISIBLE) startPanel else null,
+            if (::quickPanel.isInitialized && quickPanel.visibility == View.VISIBLE) quickPanel else null,
+            if (::notificationPanel.isInitialized && notificationPanel.visibility == View.VISIBLE) notificationPanel else null
+        )
+        if (visiblePanels.isEmpty()) {
+            root.requestFocus()
+            return
+        }
+        visiblePanels.forEach { panel ->
+            panel.animate().cancel()
+            panel.animate()
+                .alpha(0f)
+                .translationY(dp(8).toFloat())
+                .setDuration(120L)
+                .setInterpolator(android.view.animation.AccelerateInterpolator())
+                .withEndAction {
+                    panel.visibility = View.GONE
+                    panel.alpha = 1f
+                    panel.translationY = 0f
+                    if (activePanel == 0 && visiblePanels.all { it.visibility != View.VISIBLE }) root.requestFocus()
+                }
+                .start()
+        }
     }
 
     @Deprecated("Dipertahankan untuk kompatibilitas Android 6")
