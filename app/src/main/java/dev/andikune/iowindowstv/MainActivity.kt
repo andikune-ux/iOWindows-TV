@@ -670,7 +670,7 @@ class MainActivity : Activity() {
                     renderCalendarMonth()
                 }
                 setOnFocusChangeListener { view, focused ->
-                    view.background = if (focused) rounded(0xFF45494F.toInt(), 6) else rounded(0x003A3D42, 6)
+                    view.background = if (focused) focusSurface(0xFF45494F.toInt(), 6) else rounded(0x003A3D42, 6)
                 }
             }
         monthHeader.addView(calendarMonthTitle, LinearLayout.LayoutParams(0, dp(36), 1f))
@@ -725,7 +725,9 @@ class MainActivity : Activity() {
             background = rounded(0xFF303B50.toInt(), 12); setPadding(dp(14), 0, dp(14), 0)
             isFocusable = true; isClickable = true
             setOnClickListener { openSystemAction(action) }
-            setOnFocusChangeListener { v, f -> v.background = rounded(if (f) 0xFF405875.toInt() else 0xFF303B50.toInt(), 12) }
+            setOnFocusChangeListener { v, f ->
+                v.background = if (f) focusSurface(0xFF405875.toInt(), 12) else rounded(0xFF303B50.toInt(), 12)
+            }
         }
         quickPanel.addView(item, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(8) })
     }
@@ -1385,7 +1387,7 @@ class MainActivity : Activity() {
                 if (::quickWifiStatus.isInitialized) updateQuickWifiStatus()
                 if (::quickBluetoothStatus.isInitialized) updateQuickBluetoothStatus()
                 if (::quickBatteryStatus.isInitialized) quickBatteryStatus.text = batteryStatusLabel()
-                quickPanel.getChildAt(1)?.requestFocus()
+                (quickPanel.getChildAt(1) as? ViewGroup)?.getChildAt(0)?.requestFocus()
             }
             3 -> {
                 updateNotificationDate()
@@ -1393,7 +1395,8 @@ class MainActivity : Activity() {
                 refreshNotifications()
                 handler.removeCallbacks(notificationRefreshTask)
                 handler.postDelayed(notificationRefreshTask, 3_000L)
-                notificationPanel.getChildAt(0)?.requestFocus()
+                ((notificationPanel.getChildAt(2) as? ViewGroup)?.getChildAt(0) as? ViewGroup)
+                    ?.getChildAt(1)?.requestFocus()
             }
             else -> handler.removeCallbacks(notificationRefreshTask).also { root.requestFocus() }
         }
