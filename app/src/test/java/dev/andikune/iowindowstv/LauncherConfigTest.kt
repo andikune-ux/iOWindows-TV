@@ -7,6 +7,25 @@ import org.junit.Test
 
 class LauncherConfigTest {
     @Test
+    fun clockTemplatesKeepExpectedLineBreaksAndClampUnknownIndexes() {
+        val date = java.util.Date(0)
+        val singleLine = DesktopWidgetFormatter.clockText(0, date)
+        val fullDateWithSeconds = DesktopWidgetFormatter.clockText(1, date)
+        val fullDateWithMinutes = DesktopWidgetFormatter.clockText(2, date)
+        val timeFirst = DesktopWidgetFormatter.clockText(3, date)
+        val compact = DesktopWidgetFormatter.clockText(4, date)
+        val amPm = DesktopWidgetFormatter.clockText(5, date)
+        assertFalse(singleLine.contains("\n"))
+        assertTrue(fullDateWithSeconds.contains("\n"))
+        assertTrue(fullDateWithMinutes.contains("\n"))
+        assertTrue(timeFirst.indexOf("\n") in 1 until timeFirst.length - 1)
+        assertFalse(compact.contains("\n"))
+        assertTrue(amPm.contains("\n"))
+        assertEquals(singleLine, DesktopWidgetFormatter.clockText(-1, date))
+        assertEquals(amPm, DesktopWidgetFormatter.clockText(99, date))
+    }
+
+    @Test
     fun responsiveScaleStaysWithinReadableBounds() {
         assertEquals(1f, LauncherState.responsiveScale(960f, 540f), 0.001f)
         assertEquals(1.25f, LauncherState.responsiveScale(1920f, 1080f), 0.001f)
