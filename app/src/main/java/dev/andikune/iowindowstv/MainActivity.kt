@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.role.RoleManager
 import android.app.AlertDialog
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.ComponentName
 import android.content.SharedPreferences
 import android.content.res.Configuration
@@ -45,6 +46,7 @@ class MainActivity : Activity() {
     private lateinit var startHeading: View
     private lateinit var quickPanel: LinearLayout
     private lateinit var quickWifiStatus: TextView
+    private lateinit var quickBatteryStatus: TextView
     private lateinit var notificationPanel: LinearLayout
     private lateinit var notificationList: LinearLayout
     private lateinit var notificationAccessButton: TextView
@@ -563,6 +565,15 @@ class MainActivity : Activity() {
         quickTile("Aksesibilitas", "Kontrol dan akses", Settings.ACTION_ACCESSIBILITY_SETTINGS, R.drawable.ic_quick_accessibility)
         quickTile("Aplikasi", "Kelola aplikasi", Settings.ACTION_APPLICATION_SETTINGS, R.drawable.ic_quick_apps)
         quickPanel.addView(quickTiles, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        quickPanel.addView(TextView(this).apply {
+            text = batteryStatusLabel()
+            textSize = 10f
+            setTextColor(0xFFE0E0E0.toInt())
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(8), dp(5), dp(8), dp(5))
+            background = rounded(0x334A4A4A, 5)
+            quickBatteryStatus = this
+        }, LinearLayout.LayoutParams(-1, dp(30)).apply { topMargin = dp(5) })
         quickPanel.addView(View(this).apply { setBackgroundColor(0x44FFFFFF) }, LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(10); bottomMargin = dp(8) })
         quickPanel.addView(TextView(this).apply {
             text = "Pengaturan perangkat  ⚙"; textSize = 10f; setTextColor(0xFFE0E0E0.toInt())
@@ -1355,6 +1366,7 @@ class MainActivity : Activity() {
                     quickWifiStatus.text = wifiConnectionLabel()
                     quickWifiStatus.setTextColor(if (connected) 0xFF9CCBFA.toInt() else 0xFFE0E0E0.toInt())
                 }
+                if (::quickBatteryStatus.isInitialized) quickBatteryStatus.text = batteryStatusLabel()
                 quickPanel.getChildAt(1)?.requestFocus()
             }
             3 -> {
@@ -1454,6 +1466,23 @@ class MainActivity : Activity() {
             openSystemAction(Settings.ACTION_HOME_SETTINGS)
         } catch (_: Exception) {
             openSystemAction(Settings.ACTION_HOME_SETTINGS)
+        }
+    }
+
+    private fun batteryStatusLabel(): String {
+        return try {
+            val battery = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                ?: return "Baterai: status tidak tersedia"
+            val level = battery.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1)
+            val scale = battery.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, -1)
+            if (level < 0 || scale <= 0) return "Baterai: status tidak tersedia"
+            val percent = (level * 100 / scale).coerceIn(0, 100)
+            val status = battery.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1)
+            val charging = status == android.os.BatteryManager.BATTERY_STATUS_CHARGING ||
+                status == android.os.BatteryManager.BATTERY_STATUS_FULL
+            "Baterai  •  " + percent + "%" + if (charging) "  •  Mengisi daya" else ""
+        } catch (_: Exception) {
+            "Baterai: status tidak tersedia"
         }
     }
 
