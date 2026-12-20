@@ -77,6 +77,7 @@ class MainActivity : Activity() {
     private val clockTask = object : Runnable {
         override fun run() {
             if (::clock.isInitialized) clock.text = SimpleDateFormat("HH:mm\ndd MMM", Locale.getDefault()).format(Date())
+            if (::desktopWidgets.isInitialized) renderDesktopWidgets()
             handler.postDelayed(this, 30_000L)
         }
     }
