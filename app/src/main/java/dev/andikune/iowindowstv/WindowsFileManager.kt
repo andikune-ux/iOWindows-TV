@@ -519,3 +519,16 @@ internal class WindowsFileManager(private val activity: MainActivity) {
         private const val TRASH_FOLDER = ".iowindows_recycle_bin"
     }
 }
+
+
+/** Small platform-independent checks shared by the SAF file manager and unit tests. */
+internal object WindowsFileManagerRules {
+    fun isValidName(name: String): Boolean {
+        val value = name.trim()
+        return value.isNotEmpty() &&
+            value != "." &&
+            value != ".." &&
+            value.length <= 255 &&
+            value.none { it == '/' || it == '\\' || it.code == 0 }
+    }
+}
