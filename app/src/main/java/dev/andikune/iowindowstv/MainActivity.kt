@@ -487,7 +487,7 @@ class MainActivity : Activity() {
         text = value; textSize = if (heading) 9f else 10f; gravity = Gravity.CENTER
         setTextColor(when { today -> Color.WHITE; heading -> 0xFFBDBDBD.toInt(); else -> 0xFFE6E6E6.toInt() })
         if (today) background = rounded(0xFF0067C0.toInt(), 18)
-        layoutParams = GridLayout.LayoutParams().apply { width = dp(42); height = dp(if (heading) 24 else 30) }
+        layoutParams = GridLayout.LayoutParams().apply { width = dp(36); height = dp(if (heading) 24 else 30) }
     }
 
     private fun panelTitle(value: String) = TextView(this).apply {
