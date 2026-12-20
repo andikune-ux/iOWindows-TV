@@ -157,6 +157,19 @@ class LauncherConfigTest {
     }
 
     @Test
+    fun startMenuSearchActionsIgnoreCaseAndTrimQuery() {
+        val wifi = StartMenuSearchModel.matchingActions("  wi-fi ")
+        assertEquals(1, wifi.size)
+        assertEquals("Wi-Fi", wifi.single().first)
+    }
+
+    @Test
+    fun startMenuSearchActionsReturnNothingForBlankOrUnknownQuery() {
+        assertTrue(StartMenuSearchModel.matchingActions("   ").isEmpty())
+        assertTrue(StartMenuSearchModel.matchingActions("not a setting").isEmpty())
+    }
+
+    @Test
     fun recentAppsMoveToTheEndAndRespectTheLimit() {
         val updated = LauncherState.appendRecent(linkedSetOf("a", "b", "c"), "a", 3)
         assertEquals(listOf("b", "c", "a"), updated.toList())
