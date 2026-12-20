@@ -14,9 +14,8 @@ internal object DesktopWindowPolicy {
 
     fun canLaunchInFreeform(
         apiLevel: Int,
-        deviceSupportsFreeform: Boolean,
-        activityIsResizable: Boolean
-    ): Boolean = apiLevel >= 24 && deviceSupportsFreeform && activityIsResizable
+        deviceSupportsFreeform: Boolean
+    ): Boolean = apiLevel >= 24 && deviceSupportsFreeform
 
     fun windowBounds(displayWidth: Int, displayHeight: Int): WindowBounds? {
         if (displayWidth <= 0 || displayHeight <= 0) return null

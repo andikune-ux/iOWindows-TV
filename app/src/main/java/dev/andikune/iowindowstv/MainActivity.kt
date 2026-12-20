@@ -13,7 +13,6 @@ import android.content.IntentFilter
 import android.content.ComponentName
 import android.content.SharedPreferences
 import android.content.res.Configuration
-import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.graphics.Color
@@ -1547,9 +1546,6 @@ class MainActivity : Activity() {
         }
         val activityInfo = packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo
             ?: return "Aktivitas utama aplikasi tidak dapat dikenali oleh Android."
-        if (activityInfo.resizeMode == ActivityInfo.RESIZE_MODE_UNRESIZEABLE) {
-            return "Aplikasi ini tidak mengizinkan aktivitasnya diubah ukurannya sehingga tidak dapat dibuka sebagai jendela."
-        }
         return null
     }
 

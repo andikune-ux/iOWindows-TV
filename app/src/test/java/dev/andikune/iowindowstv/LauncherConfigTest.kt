@@ -8,10 +8,9 @@ import org.junit.Test
 class LauncherConfigTest {
     @Test
     fun freeformLaunchRequiresAndroidNDeviceSupportAndResizableActivity() {
-        assertTrue(DesktopWindowPolicy.canLaunchInFreeform(24, true, true))
-        assertFalse(DesktopWindowPolicy.canLaunchInFreeform(23, true, true))
-        assertFalse(DesktopWindowPolicy.canLaunchInFreeform(35, false, true))
-        assertFalse(DesktopWindowPolicy.canLaunchInFreeform(35, true, false))
+        assertTrue(DesktopWindowPolicy.canLaunchInFreeform(24, true))
+        assertFalse(DesktopWindowPolicy.canLaunchInFreeform(23, true))
+        assertFalse(DesktopWindowPolicy.canLaunchInFreeform(35, false))
     }
 
     @Test
