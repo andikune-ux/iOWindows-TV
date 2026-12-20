@@ -1703,4 +1703,14 @@ class MainActivity : Activity() {
     }
     internal fun scaledSp(value: Float): Float = LauncherState.scaledTextSize(value, uiScale)
     internal fun dp(value: Int): Int = (value * resources.displayMetrics.density * uiScale + 0.5f).toInt()
+    internal fun isNotificationDateReady(): Boolean = this::notificationDate.isInitialized
+    internal fun isNotificationYearReady(): Boolean = this::notificationYear.isInitialized
+    internal fun isCalendarMonthTitleReady(): Boolean = this::calendarMonthTitle.isInitialized
+    internal fun isCalendarGridReady(): Boolean = this::calendarGrid.isInitialized
+    internal fun isStartContentReady(): Boolean = this::startContent.isInitialized
+    internal fun isQuickWifiStatusReady(): Boolean = this::quickWifiStatus.isInitialized
+    internal fun isQuickBluetoothStatusReady(): Boolean = this::quickBluetoothStatus.isInitialized
+    internal fun isStartPanelReady(): Boolean = this::startPanel.isInitialized
+    internal fun isQuickPanelReady(): Boolean = this::quickPanel.isInitialized
+    internal fun isNotificationPanelReady(): Boolean = this::notificationPanel.isInitialized
 }

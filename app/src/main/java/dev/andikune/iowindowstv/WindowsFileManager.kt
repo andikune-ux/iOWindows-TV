@@ -131,7 +131,7 @@ internal class WindowsFileManager(private val activity: MainActivity) {
                 setPadding(activity.dp(8), activity.dp(5), activity.dp(8), activity.dp(5))
                 background = activity.rounded(0xFF303943.toInt(), 7)
                 isFocusable = true; isClickable = true
-                contentDescription = if (entry.directory) "Folder \${entry.name}" else "File \${entry.name}"
+                contentDescription = if (entry.directory) "Folder ${entry.name}" else "File ${entry.name}"
                 setOnClickListener {
                     if (entry.directory && !trashMode) {
                         parents.add(currentId to currentName); currentId = entry.id; currentName = entry.name; render()
@@ -234,7 +234,7 @@ internal class WindowsFileManager(private val activity: MainActivity) {
         val binId = ensureTrash()
         if (binId.isBlank()) { toast("Folder Recycle Bin tidak dapat dibuat."); return }
         val bin = docUri(binId) ?: return
-        val uniqueName = "\${System.currentTimeMillis()}_\${entry.name}"
+        val uniqueName = "${System.currentTimeMillis()}_${entry.name}"
         var moved: Uri? = null
         if (Build.VERSION.SDK_INT >= 24) moved = runCatching {
             DocumentsContract.moveDocument(resolver, source, sourceParent, bin)
@@ -273,7 +273,7 @@ internal class WindowsFileManager(private val activity: MainActivity) {
 
     private fun permanentDelete(entry: Entry) {
         AlertDialog.Builder(activity).setTitle("Hapus permanen?")
-            .setMessage("“\${entry.name}” tidak dapat dipulihkan setelah dihapus.")
+            .setMessage("“${entry.name}” tidak dapat dipulihkan setelah dihapus.")
             .setNegativeButton("Batal", null).setPositiveButton("Hapus") { _, _ ->
                 val uri = docUri(entry.id)
                 if (uri != null && deleteTree(uri)) { removeTrash(entry.id); toast("Item dihapus permanen."); render() }
