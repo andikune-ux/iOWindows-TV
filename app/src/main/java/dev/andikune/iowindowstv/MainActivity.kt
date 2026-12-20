@@ -69,6 +69,7 @@ class MainActivity : Activity() {
     private val pinned = linkedSetOf<String>()
     private val recent = linkedSetOf<String>()
     private var activePanel = 0 // 0 closed, 1 Start, 2 Quick Settings, 3 Notification Center
+    private var panelAnimationGeneration = 0
     private var wallpaper = 0
     private var defaultWallpaperBitmap: android.graphics.Bitmap? = null
     private var uiScale = 1f
@@ -1362,6 +1363,12 @@ class MainActivity : Activity() {
     }
 
     private fun togglePanel(which: Int) {
+        panelAnimationGeneration++
+        listOf(startPanel, quickPanel, notificationPanel).forEach { panel ->
+            panel.animate().cancel()
+            panel.alpha = 1f
+            panel.translationY = 0f
+        }
         activePanel = if (activePanel == which) 0 else which
         startPanel.visibility = if (activePanel == 1) View.VISIBLE else View.GONE
         quickPanel.visibility = if (activePanel == 2) View.VISIBLE else View.GONE
@@ -1593,6 +1600,7 @@ class MainActivity : Activity() {
     }
 
     private fun closePanels() {
+        val animationGeneration = ++panelAnimationGeneration
         activePanel = 0
         handler.removeCallbacks(notificationRefreshTask)
         val visiblePanels = listOfNotNull(
@@ -1612,6 +1620,7 @@ class MainActivity : Activity() {
                 .setDuration(120L)
                 .setInterpolator(android.view.animation.AccelerateInterpolator())
                 .withEndAction {
+                    if (animationGeneration != panelAnimationGeneration) return@withEndAction
                     panel.visibility = View.GONE
                     panel.alpha = 1f
                     panel.translationY = 0f
