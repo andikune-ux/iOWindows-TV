@@ -474,24 +474,28 @@ class MainActivity : Activity() {
     private fun resizePanelsForDisplay() {
         val widthDp = (resources.displayMetrics.widthPixels / resources.displayMetrics.density).toInt()
         val heightDp = (resources.displayMetrics.heightPixels / resources.displayMetrics.density).toInt()
-        val horizontalMargin = 28
-        val verticalMargin = 78
-        val availableWidth = (widthDp - horizontalMargin * 2).coerceAtLeast(1)
-        val availableHeight = (heightDp - verticalMargin).coerceAtLeast(1)
+        val availableWidth = (widthDp - LauncherPanelLayout.START_MENU_HORIZONTAL_MARGIN_DP * 2).coerceAtLeast(1)
+        val availableHeight = (heightDp - LauncherPanelLayout.PANEL_VERTICAL_MARGIN_DP).coerceAtLeast(1)
+        val startSize = LauncherPanelLayout.startMenu
         startPanel.layoutParams = (startPanel.layoutParams as FrameLayout.LayoutParams).apply {
-            width = dp(minOf(640, availableWidth))
-            height = dp(minOf(620, availableHeight))
+            width = dp(startSize.widthWithin(availableWidth))
+            height = dp(startSize.heightWithin(availableHeight))
             gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-            bottomMargin = dp(56)
+            bottomMargin = dp(startSize.bottomMarginDp)
         }
+        val quickSize = LauncherPanelLayout.quickSettings
         quickPanel.layoutParams = (quickPanel.layoutParams as FrameLayout.LayoutParams).apply {
-            width = dp(minOf(350, availableWidth))
-            bottomMargin = dp(56); rightMargin = dp(12)
+            width = dp(quickSize.widthWithin(availableWidth))
+            height = quickSize.heightWithin(availableHeight)
+            bottomMargin = dp(quickSize.bottomMarginDp)
+            rightMargin = dp(quickSize.rightMarginDp)
         }
+        val notificationSize = LauncherPanelLayout.notificationCenter
         notificationPanel.layoutParams = (notificationPanel.layoutParams as FrameLayout.LayoutParams).apply {
-            width = dp(minOf(390, availableWidth))
-            height = dp(minOf(560, availableHeight))
-            bottomMargin = dp(56); rightMargin = dp(12)
+            width = dp(notificationSize.widthWithin(availableWidth))
+            height = dp(notificationSize.heightWithin(availableHeight))
+            bottomMargin = dp(notificationSize.bottomMarginDp)
+            rightMargin = dp(notificationSize.rightMarginDp)
         }
     }
 
@@ -582,7 +586,10 @@ class MainActivity : Activity() {
         }, LinearLayout.LayoutParams(0, dp(40), 1f))
         footer.addView(taskButton("⏻", "Menu daya") { showPowerMenu() }, LinearLayout.LayoutParams(dp(42), dp(40)))
         startPanel.addView(footer, LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(10) })
-        root.addView(startPanel, FrameLayout.LayoutParams(dp(640), dp(620), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(56) })
+        val startSize = LauncherPanelLayout.startMenu
+        root.addView(startPanel, FrameLayout.LayoutParams(
+            dp(startSize.widthDp), dp(startSize.heightDp), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+        ).apply { bottomMargin = dp(startSize.bottomMarginDp) })
     }
 
     private fun buildQuickPanel() {
@@ -659,8 +666,12 @@ class MainActivity : Activity() {
             text = "Pengaturan perangkat  ⚙"; textSize = scaledSp(10f); setTextColor(0xFFE0E0E0.toInt())
             gravity = Gravity.CENTER_VERTICAL; isFocusable = true; setOnClickListener { openSystemAction(Settings.ACTION_SETTINGS) }
         }, LinearLayout.LayoutParams(-1, dp(28)))
-        root.addView(quickPanel, FrameLayout.LayoutParams(dp(360), -2, Gravity.BOTTOM or Gravity.END).apply {
-            rightMargin = dp(90); bottomMargin = dp(88)
+        val quickSize = LauncherPanelLayout.quickSettings
+        root.addView(quickPanel, FrameLayout.LayoutParams(
+            dp(quickSize.widthDp), quickSize.heightDp, Gravity.BOTTOM or Gravity.END
+        ).apply {
+            rightMargin = dp(quickSize.rightMarginDp)
+            bottomMargin = dp(quickSize.bottomMarginDp)
         })
     }
 
@@ -709,14 +720,14 @@ class MainActivity : Activity() {
         }.apply { textSize = scaledSp(12f); setTextColor(Color.WHITE) }
         notificationPanel.addView(notificationAccessButton, LinearLayout.LayoutParams(-1, dp(42)))
         updateNotificationAccessButton()
-        val panelSize = LauncherPanelLayout.notificationCenter
+        val notificationSize = LauncherPanelLayout.notificationCenter
         root.addView(notificationPanel, FrameLayout.LayoutParams(
-            dp(panelSize.widthDp),
-            dp(panelSize.heightDp),
+            dp(notificationSize.widthDp),
+            dp(notificationSize.heightDp),
             Gravity.BOTTOM or Gravity.END
         ).apply {
-            rightMargin = dp(panelSize.rightMarginDp)
-            bottomMargin = dp(panelSize.bottomMarginDp)
+            rightMargin = dp(notificationSize.rightMarginDp)
+            bottomMargin = dp(notificationSize.bottomMarginDp)
         })
         refreshNotifications()
     }
