@@ -97,6 +97,7 @@ jobs:
 
   signed-release:
     name: Build APK Release Bertanda Tangan
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -121,8 +122,8 @@ jobs:
         shell: bash
         run: |
           if [[ -z "$KEYSTORE" || -z "$STORE_PASSWORD" || -z "$KEY_ALIAS" || -z "$KEY_PASSWORD" ]]; then
-            echo "available=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Signing release dilewati. Tambahkan empat secret Android signing permanen untuk mengaktifkan publikasi Release."
+            echo "::error::Signing release wajib untuk push main. Lengkapi empat secret Android signing permanen."
+            exit 1
           else
             echo "available=true" >> "$GITHUB_OUTPUT"
           fi
@@ -185,8 +186,13 @@ jobs:
             echo "- Unit Test: $TEST"
             echo "- Build Debug + Release compile-check: $BUILD"
             echo "- Android Lint: $LINT"
-            echo "- Signed Release: $RELEASE (opsional; membutuhkan secret signing permanen)"
+            echo "- Signed Release: $RELEASE (wajib untuk push main; pull request tidak menerbitkan release)"
           } >> "$GITHUB_STEP_SUMMARY"
           test "$TEST" = success
           test "$BUILD" = success
           test "$LINT" = success
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
+            test "$RELEASE" = skipped
+          else
+            test "$RELEASE" = success
+          fi
