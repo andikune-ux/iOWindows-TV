@@ -1,6 +1,8 @@
 package dev.andikune.iowindowstv
 
 import android.app.Notification
+import android.content.ComponentName
+import android.os.Build
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import org.json.JSONArray
@@ -39,12 +41,25 @@ class LauncherNotificationListener : NotificationListenerService() {
     override fun onListenerConnected() {
         super.onListenerConnected()
         connectedService = this
+
+        // Reconcile persisted entries with the current active set after reconnecting.
+        getSharedPreferences("launcher_notifications", MODE_PRIVATE)
+            .edit().putString("items", "[]").apply()
         activeNotifications?.forEach { storeNotification(it) }
     }
 
     override fun onListenerDisconnected() {
         if (connectedService === this) connectedService = null
         super.onListenerDisconnected()
+
+        // Ask Android to reconnect the listener after a temporary system disconnection.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            try {
+                requestRebind(ComponentName(this, LauncherNotificationListener::class.java))
+            } catch (_: Exception) {
+                // The system may reject rebinding while the package is being disabled.
+            }
+        }
     }
 
     override fun onDestroy() {
