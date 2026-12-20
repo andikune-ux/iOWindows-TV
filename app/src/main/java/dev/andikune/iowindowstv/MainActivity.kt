@@ -1061,11 +1061,15 @@ class MainActivity : Activity() {
         notificationList.removeAllViews()
         val accessEnabled = hasNotificationAccess()
         val raw = getSharedPreferences("launcher_notifications", MODE_PRIVATE).getString("items", "[]") ?: "[]"
+        data class NotificationEntry(val display: String, val packageName: String)
         val items = try {
             val array = JSONArray(raw)
             (0 until array.length()).mapNotNull { index ->
                 val item = array.optJSONObject(index)
-                (item?.optString("display") ?: array.optString(index)).takeIf { it.isNotBlank() }
+                val display = (item?.optString("display") ?: array.optString(index)).trim()
+                display.takeIf { it.isNotBlank() }?.let {
+                    NotificationEntry(it, item?.optString("package").orEmpty())
+                }
             }
         } catch (_: Exception) { emptyList() }
         if (!accessEnabled) notificationList.addView(TextView(this).apply {
@@ -1074,13 +1078,41 @@ class MainActivity : Activity() {
         }) else if (items.isEmpty()) notificationList.addView(TextView(this).apply {
             text = "Belum ada notifikasi baru."
             textSize = 11f; setTextColor(0xFFB8C5D8.toInt()); setPadding(0, dp(8), 0, dp(8))
-        }) else items.take(4).forEach { value ->
+        }) else items.take(4).forEach { entry ->
             notificationList.addView(TextView(this).apply {
-                text = value; textSize = 11f; setTextColor(Color.WHITE)
-                background = rounded(0xB83B3D42.toInt(), 8); setPadding(dp(12), dp(9), dp(12), dp(9))
+                text = entry.display
+                textSize = 11f
+                setTextColor(Color.WHITE)
+                background = rounded(0xB83B3D42.toInt(), 8)
+                setPadding(dp(12), dp(9), dp(12), dp(9))
+                isFocusable = entry.packageName.isNotBlank()
+                isClickable = entry.packageName.isNotBlank()
+                contentDescription = if (entry.packageName.isNotBlank()) {
+                    "Buka aplikasi asal notifikasi: ${entry.display}"
+                } else entry.display
+                if (entry.packageName.isNotBlank()) setOnClickListener {
+                    openNotificationApp(entry.packageName)
+                }
+                setOnFocusChangeListener { view, focused ->
+                    view.background = rounded(if (focused) 0xFF51565E.toInt() else 0xB83B3D42.toInt(), 8)
+                }
             }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(5) })
         }
         updateNotificationAccessButton()
+    }
+
+    private fun openNotificationApp(packageName: String) {
+        val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
+        if (launchIntent == null) {
+            Toast.makeText(this, "Aplikasi asal notifikasi tidak dapat dibuka", Toast.LENGTH_SHORT).show()
+            return
+        }
+        try {
+            startActivity(launchIntent)
+            closePanels()
+        } catch (_: Exception) {
+            Toast.makeText(this, "Aplikasi asal notifikasi tidak dapat dibuka", Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun saveState() {
