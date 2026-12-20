@@ -781,22 +781,97 @@ class MainActivity : Activity() {
     private fun showWidgetSettings() {
         val widgets = DesktopWidgetCatalog.items
         val selected = selectedDesktopWidgets().toMutableSet()
-        val labels = widgets.map { it.label }.toTypedArray()
-        val checked = BooleanArray(widgets.size) { widgets[it].id in selected }
-        AlertDialog.Builder(this)
-            .setTitle("Widget desktop")
-            .setMultiChoiceItems(labels, checked) { _, which, isChecked ->
-                val id = widgets[which].id
-                if (isChecked) selected.add(id) else selected.remove(id)
+        val rows = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(4), dp(18), dp(4))
+        }
+        val count = TextView(this).apply {
+            textSize = 11f
+            setTextColor(0xFFBFC9D8.toInt())
+            setPadding(dp(2), 0, 0, dp(10))
+        }
+        fun updateCount() {
+            count.text = "${selected.size} dari ${widgets.size} widget dipilih"
+        }
+        rows.addView(count, LinearLayout.LayoutParams(-1, dp(30)))
+        widgets.forEach { widget ->
+            val iconRes = when (widget.id) {
+                "clock" -> R.drawable.ic_widget_clock
+                "calendar" -> R.drawable.ic_widget_calendar
+                "device" -> R.drawable.ic_widget_device
+                else -> R.drawable.ic_widget_settings
             }
-            .setPositiveButton("Terapkan") { _, _ ->
+            val description = when (widget.id) {
+                "clock" -> "Waktu saat ini dan tanggal"
+                "calendar" -> "Tanggal dan hari berjalan"
+                "device" -> "Versi Android dan informasi perangkat"
+                else -> "Akses cepat ke panel pengaturan"
+            }
+            val check = CheckBox(this).apply {
+                text = widget.label
+                textSize = 13f
+                setTextColor(Color.WHITE)
+                buttonTintList = android.content.res.ColorStateList.valueOf(0xFF60AFFF.toInt())
+                isChecked = widget.id in selected
+                isFocusable = true
+                setOnCheckedChangeListener { _, checked ->
+                    if (checked) selected.add(widget.id) else selected.remove(widget.id)
+                    updateCount()
+                }
+            }
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(10), dp(7), dp(10), dp(7))
+                background = rounded(0xFF34383E.toInt(), 8)
+                isFocusable = true
+                isClickable = true
+                setOnClickListener { check.isChecked = !check.isChecked }
+                setOnFocusChangeListener { view, focused ->
+                    view.background = rounded(if (focused) 0xFF4A5665.toInt() else 0xFF34383E.toInt(), 8)
+                }
+            }
+            row.addView(ImageView(this).apply {
+                setImageResource(iconRes)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+            }, LinearLayout.LayoutParams(dp(26), dp(26)).apply { rightMargin = dp(10) })
+            row.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_VERTICAL
+                addView(check, LinearLayout.LayoutParams(-1, dp(30)))
+                addView(TextView(this@MainActivity).apply {
+                    text = description
+                    textSize = 10f
+                    setTextColor(0xFFBFC9D8.toInt())
+                    setPadding(dp(2), 0, 0, 0)
+                })
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            rows.addView(row, LinearLayout.LayoutParams(-1, -2).apply {
+                bottomMargin = dp(7)
+            })
+        }
+        updateCount()
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            addView(rows)
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Widget desktop")
+            .setMessage("Pilih widget yang ingin ditampilkan di desktop.")
+            .setView(scroll)
+            .setPositiveButton("Terapkan", null)
+            .setNegativeButton("Batal", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val ordered = widgets.map { it.id }.filter { it in selected }
                 val json = JSONArray().apply { ordered.forEach { put(it) } }
                 prefs.edit().putString("desktop_widgets", json.toString()).apply()
                 renderDesktopWidgets()
+                dialog.dismiss()
             }
-            .setNegativeButton("Batal", null)
-            .show()
+        }
+        dialog.show()
     }
 
     private fun renderDesktopWidgets() {
