@@ -41,6 +41,7 @@ class MainActivity : Activity() {
     private lateinit var quickPanel: LinearLayout
     private lateinit var notificationPanel: LinearLayout
     private lateinit var notificationList: LinearLayout
+    private lateinit var notificationAccessButton: TextView
     private lateinit var search: EditText
     private lateinit var clock: TextView
     private lateinit var taskbarApps: LinearLayout
@@ -131,6 +132,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         if (::appGrid.isInitialized) loadApps()
+        if (::notificationAccessButton.isInitialized) updateNotificationAccessButton()
         hideBars()
     }
 
@@ -321,9 +323,11 @@ class MainActivity : Activity() {
         notificationPanel.addView(notificationHeader)
         notificationList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         notificationPanel.addView(notificationList, LinearLayout.LayoutParams(-1, 0, 1f))
-        notificationPanel.addView(taskButton("Aktifkan akses notifikasi", "Buka akses notifikasi") {
+        notificationAccessButton = taskButton("Aktifkan akses notifikasi", "Buka pengaturan akses notifikasi") {
             openSystemAction(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
-        }.apply { textSize = 12f; setTextColor(Color.WHITE) }, LinearLayout.LayoutParams(-1, dp(42)))
+        }.apply { textSize = 12f; setTextColor(Color.WHITE) }
+        notificationPanel.addView(notificationAccessButton, LinearLayout.LayoutParams(-1, dp(42)))
+        updateNotificationAccessButton()
         root.addView(notificationPanel, FrameLayout.LayoutParams(dp(390), dp(570), Gravity.BOTTOM or Gravity.END).apply {
             rightMargin = dp(90); bottomMargin = dp(88)
         })
@@ -673,9 +677,32 @@ class MainActivity : Activity() {
             }.setNegativeButton("Batal", null).show()
     }
 
+    private fun hasNotificationAccess(): Boolean {
+        val enabledListeners = Settings.Secure.getString(
+            contentResolver,
+            "enabled_notification_listeners"
+        ).orEmpty()
+        val expected = ComponentName(this, LauncherNotificationListener::class.java)
+        return enabledListeners.split(':').any { entry ->
+            ComponentName.unflattenFromString(entry) == expected
+        }
+    }
+
+    private fun updateNotificationAccessButton() {
+        if (!::notificationAccessButton.isInitialized) return
+        val enabled = hasNotificationAccess()
+        notificationAccessButton.text = if (enabled) "Akses notifikasi aktif · Kelola" else "Aktifkan akses notifikasi"
+        notificationAccessButton.contentDescription = if (enabled) {
+            "Akses notifikasi aktif. Buka pengaturan untuk mengelola."
+        } else {
+            "Akses notifikasi belum aktif. Buka pengaturan untuk mengaktifkan."
+        }
+    }
+
     private fun refreshNotifications() {
         if (!::notificationList.isInitialized) return
         notificationList.removeAllViews()
+        val accessEnabled = hasNotificationAccess()
         val raw = getSharedPreferences("launcher_notifications", MODE_PRIVATE).getString("items", "[]") ?: "[]"
         val items = try {
             val array = JSONArray(raw)
@@ -684,8 +711,11 @@ class MainActivity : Activity() {
                 (item?.optString("display") ?: array.optString(index)).takeIf { it.isNotBlank() }
             }
         } catch (_: Exception) { emptyList() }
-        if (items.isEmpty()) notificationList.addView(TextView(this).apply {
-            text = "Belum ada notifikasi. Aktifkan akses notifikasi untuk menampilkannya."
+        if (!accessEnabled) notificationList.addView(TextView(this).apply {
+            text = "Akses notifikasi belum aktif. Aktifkan izin agar notifikasi perangkat tampil di sini."
+            textSize = 11f; setTextColor(0xFFB8C5D8.toInt()); setPadding(0, dp(8), 0, dp(8))
+        }) else if (items.isEmpty()) notificationList.addView(TextView(this).apply {
+            text = "Belum ada notifikasi baru."
             textSize = 11f; setTextColor(0xFFB8C5D8.toInt()); setPadding(0, dp(8), 0, dp(8))
         }) else items.take(4).forEach { value ->
             notificationList.addView(TextView(this).apply {
@@ -693,6 +723,7 @@ class MainActivity : Activity() {
                 background = rounded(0xFF303B50.toInt(), 10); setPadding(dp(9), dp(7), dp(9), dp(7))
             }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(5) })
         }
+        updateNotificationAccessButton()
     }
 
     private fun saveState() {
