@@ -33,7 +33,7 @@ Untuk mengaktifkan publikasi Release, tambahkan GitHub Actions Repository Secret
 - `IOWINDOWS_SIGNING_KEY_ALIAS`: alias key.
 - `IOWINDOWS_SIGNING_KEY_PASSWORD`: password key.
 
-Gunakan keystore yang sama untuk setiap versi agar APK baru dapat memperbarui instalasi sebelumnya. Jangan membuat atau mengganti keystore untuk setiap build. Jika secrets belum tersedia, Unit Test, Build, dan Lint tetap berjalan; publikasi Release bertanda tangan dilewati.
+Gunakan keystore yang sama untuk setiap versi agar APK baru dapat memperbarui instalasi sebelumnya. Jangan membuat atau mengganti keystore untuk setiap build. Push ke `main` wajib memiliki keempat secret tersebut: job signed release akan menggagalkan CI jika signing tidak tersedia, sehingga hanya CI sukses dengan APK bertanda tangan yang diterbitkan. Pull request tetap menjalankan Unit Test, Build, dan Lint, tetapi tidak membuat Release.
 
 Workflow publikasi melakukan checkout sebelum mengunduh APK agar artifact tidak terhapus oleh proses checkout. Artifact CI disimpan selama 7 hari (APK release bertanda tangan 14 hari). Workflow Artifact Cleanup berjalan otomatis setiap hari pukul 00.00 WIB dan mempertahankan 3 artifact terbaru untuk setiap nama/jenis artifact. Tidak ada workflow penghapusan riwayat run.
 
@@ -47,9 +47,10 @@ Minimum SDK 23 (Android 6.0). Launcher memakai intent category HOME, LEANBACK_LA
 - Deteksi aplikasi melalui kategori Android TV Leanback dan launcher Android biasa.
 - Peluncuran aplikasi TV-only melalui komponen Leanback.
 - Favorit yang dapat disematkan, dilepas, dan diurutkan; urutan tersimpan setelah aplikasi ditutup.
-- Wallpaper gradasi bawaan yang dapat dipilih.
+- Wallpaper Windows 11 Bloom sebagai bawaan, dengan pemilih wallpaper gambar kustom.
 - Quick Settings berupa pintasan ke halaman Wi-Fi, Bluetooth, tampilan, suara, dan pengaturan Android.
-- Notification Center dengan kalender, notifikasi aktif, pembaruan otomatis saat panel terbuka, dan pembersihan riwayat lokal.
+- Notification Center dengan kalender, riwayat hingga 20 notifikasi, pembaruan saat panel terbuka, dan penghapusan riwayat lokal tanpa menutup notifikasi sistem.
+- Widget desktop Jam, Kalender, Informasi perangkat, dan Pintasan pengaturan; posisi, ukuran, dan template jam dapat diatur dengan sentuhan atau remote.
 - Pengaturan launcher untuk memilih launcher default dan mengelola akses notifikasi.
 
 ## Pekerjaan dan validasi yang masih diperlukan
