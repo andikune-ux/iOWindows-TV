@@ -7,6 +7,14 @@ import org.junit.Test
 
 class LauncherConfigTest {
     @Test
+    fun wallpaperSamplingUsesPowerOfTwoAndRespectsBounds() {
+        assertEquals(1, WallpaperAssetLoader.sampleSize(1280, 720, 1920, 1080))
+        assertEquals(2, WallpaperAssetLoader.sampleSize(3840, 2160, 1920, 1080))
+        assertEquals(4, WallpaperAssetLoader.sampleSize(7680, 4320, 1920, 1080))
+        assertEquals(1, WallpaperAssetLoader.sampleSize(0, 0, 1920, 1080))
+    }
+
+    @Test
     fun clockTemplatesKeepExpectedLineBreaksAndClampUnknownIndexes() {
         val date = java.util.Date(0)
         val singleLine = DesktopWidgetFormatter.clockText(0, date)
