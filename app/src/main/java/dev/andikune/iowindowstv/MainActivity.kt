@@ -785,7 +785,10 @@ class MainActivity : Activity() {
         text = value; textSize = if (heading) 9f else 10f; gravity = Gravity.CENTER
         setTextColor(when { today || date != null -> Color.WHITE; heading -> 0xFFBDBDBD.toInt(); else -> 0xFFE6E6E6.toInt() })
         if (today) background = rounded(0xFF0067C0.toInt(), 18)
-        if (selected) background = rounded(0xFF2D7DCE.toInt(), 18)
+        if (selected) {
+            background = rounded(0xFF2D7DCE.toInt(), 18)
+            tag = "selected-calendar-day"
+        }
         if (date != null) {
             isFocusable = true
             isClickable = true
