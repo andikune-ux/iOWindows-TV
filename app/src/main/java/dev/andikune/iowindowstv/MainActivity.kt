@@ -395,7 +395,7 @@ class MainActivity : Activity() {
             cell.layoutParams = GridLayout.LayoutParams().apply { width = dp(154); height = dp(58); setMargins(dp(3), dp(3), dp(3), dp(3)) }
             quickTiles.addView(cell)
         }
-        quickTile("Wi-Fi", "Jaringan nirkabel", Settings.ACTION_WIFI_SETTINGS, true)
+        quickTile("Wi-Fi", "Jaringan nirkabel", Settings.ACTION_WIFI_SETTINGS, false)
         quickTile("Bluetooth", "Perangkat terdekat", Settings.ACTION_BLUETOOTH_SETTINGS, false)
         quickTile("Tampilan", "Layar dan resolusi", Settings.ACTION_DISPLAY_SETTINGS, false)
         quickTile("Suara", "Output audio", Settings.ACTION_SOUND_SETTINGS, false)
