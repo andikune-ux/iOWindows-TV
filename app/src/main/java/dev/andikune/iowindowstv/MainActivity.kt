@@ -49,6 +49,7 @@ class MainActivity : Activity() {
     private lateinit var quickWifiStatus: TextView
     private lateinit var quickWifiTile: View
     private lateinit var quickBluetoothStatus: TextView
+    private lateinit var quickBluetoothTile: View
     private lateinit var quickBatteryStatus: TextView
     private val bluetoothPermissionRequest = 4103
     private lateinit var notificationPanel: LinearLayout
@@ -539,7 +540,7 @@ class MainActivity : Activity() {
                 isFocusable = true; isClickable = true
                 setOnClickListener { if (label == "Bluetooth") handleBluetoothTileClick(action) else openSystemAction(action) }
                 setOnFocusChangeListener { v, focused ->
-                    v.background = rounded(if (focused) 0xFF626262.toInt() else if (label == "Wi-Fi" && wifiIsConnected()) 0xFF0067C0.toInt() else if (selected) 0xFF0067C0.toInt() else 0xFF4A4A4A.toInt(), 5)
+                    v.background = rounded(if (focused) 0xFF626262.toInt() else if (label == "Wi-Fi" && wifiIsConnected() || label == "Bluetooth" && bluetoothIsEnabled()) 0xFF0067C0.toInt() else if (selected) 0xFF0067C0.toInt() else 0xFF4A4A4A.toInt(), 5)
                 }
             }
             cell.addView(ImageView(this).apply {
@@ -562,6 +563,7 @@ class MainActivity : Activity() {
             }, LinearLayout.LayoutParams(0, -2, 1f))
             cell.layoutParams = GridLayout.LayoutParams().apply { width = dp(148); height = dp(58); setMargins(dp(3), dp(3), dp(3), dp(3)) }
             if (label == "Wi-Fi") quickWifiTile = cell
+            if (label == "Bluetooth") quickBluetoothTile = cell
             quickTiles.addView(cell)
         }
         quickTile("Wi-Fi", "Jaringan nirkabel", Settings.ACTION_WIFI_SETTINGS, R.drawable.ic_quick_wifi)
@@ -1523,7 +1525,14 @@ class MainActivity : Activity() {
         if (!::quickBluetoothStatus.isInitialized) return
         val status = bluetoothConnectionLabel()
         quickBluetoothStatus.text = status
-        quickBluetoothStatus.setTextColor(if (status == "Bluetooth aktif") 0xFF9CCBFA.toInt() else 0xFFE0E0E0.toInt())
+        val active = status == "Bluetooth aktif"
+        quickBluetoothStatus.setTextColor(if (active) 0xFF9CCBFA.toInt() else 0xFFE0E0E0.toInt())
+        if (::quickBluetoothTile.isInitialized) {
+            quickBluetoothTile.background = rounded(
+                if (quickBluetoothTile.hasFocus()) 0xFF626262.toInt() else if (active) 0xFF0067C0.toInt() else 0xFF4A4A4A.toInt(),
+                5
+            )
+        }
     }
 
     private fun handleBluetoothTileClick(action: String) {
