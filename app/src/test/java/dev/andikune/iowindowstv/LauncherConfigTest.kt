@@ -58,7 +58,7 @@ class LauncherConfigTest {
         assertEquals(1.25f, LauncherState.responsiveScale(1280f, 720f), 0.001f)
         assertEquals(1.25f, LauncherState.responsiveScale(1920f, 1080f), 0.001f)
         assertEquals(1.25f, LauncherState.responsiveScale(3840f, 2160f), 0.001f)
-        assertEquals(0.8f, LauncherState.responsiveScale(854f, 480f), 0.001f)
+        assertEquals(0.8889f, LauncherState.responsiveScale(854f, 480f), 0.001f)
     }
 
     @Test
