@@ -12,6 +12,11 @@ internal object LauncherState {
         return sizeSp * scale
     }
 
+    fun <T> uniqueActivitiesByComponent(items: List<T>, componentKey: (T) -> String): List<T> {
+        val seen = LinkedHashSet<String>()
+        return items.filter { seen.add(componentKey(it)) }
+    }
+
     fun togglePinned(current: Set<String>, packageName: String): Set<String> {
         require(packageName.isNotBlank())
         return LinkedHashSet(current).apply {
