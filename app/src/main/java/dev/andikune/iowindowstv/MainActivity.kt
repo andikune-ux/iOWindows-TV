@@ -368,9 +368,10 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(10), dp(3), dp(5), dp(3)); background = rounded(0xFF353535.toInt(), 4)
         }
-        footer.addView(TextView(this).apply {
-            text = "●"; textSize = 14f; setTextColor(0xFF65A8E8.toInt()); gravity = Gravity.CENTER
-        }, LinearLayout.LayoutParams(dp(26), dp(40)))
+        footer.addView(ImageView(this).apply {
+            setImageResource(R.drawable.ic_start_user)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+        }, LinearLayout.LayoutParams(dp(26), dp(26)).apply { rightMargin = dp(6) })
         footer.addView(TextView(this).apply {
             text = "iOWindows TV"; textSize = 12f; setTextColor(Color.WHITE); gravity = Gravity.CENTER_VERTICAL
         }, LinearLayout.LayoutParams(0, dp(40), 1f))
@@ -387,17 +388,16 @@ class MainActivity : Activity() {
         val quickHeading = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             addView(panelTitle("Pengaturan cepat"), LinearLayout.LayoutParams(0, dp(32), 1f))
-            addView(TextView(this@MainActivity).apply {
-                text = "⚙"; textSize = 17f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
-                isFocusable = true; setOnClickListener { openSystemAction(Settings.ACTION_SETTINGS) }
+            addView(taskButton("⚙", "Buka pengaturan perangkat") {
+                openSystemAction(Settings.ACTION_SETTINGS)
             }, LinearLayout.LayoutParams(dp(34), dp(32)))
         }
         quickPanel.addView(quickHeading)
         val quickTiles = GridLayout(this).apply { columnCount = 2; useDefaultMargins = false }
-        fun quickTile(label: String, subtitle: String, action: String, selected: Boolean) {
+        fun quickTile(label: String, subtitle: String, action: String, iconRes: Int, selected: Boolean = false) {
             val cell = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(12), dp(7), dp(8), dp(6))
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(10), dp(7), dp(8), dp(6))
                 background = rounded(if (selected) 0xFF0067C0.toInt() else 0xFF4A4A4A.toInt(), 5)
                 isFocusable = true; isClickable = true
                 setOnClickListener { openSystemAction(action) }
@@ -405,17 +405,29 @@ class MainActivity : Activity() {
                     v.background = rounded(if (focused) 0xFF626262.toInt() else if (selected) 0xFF0067C0.toInt() else 0xFF4A4A4A.toInt(), 5)
                 }
             }
-            cell.addView(TextView(this).apply { text = label; textSize = 12f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD })
-            cell.addView(TextView(this).apply { text = subtitle; textSize = 9f; setTextColor(0xFFE0E0E0.toInt()) })
+            cell.addView(ImageView(this).apply {
+                setImageResource(iconRes)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+            }, LinearLayout.LayoutParams(dp(25), dp(25)).apply { rightMargin = dp(10) })
+            cell.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_VERTICAL
+                addView(TextView(this@MainActivity).apply {
+                    text = label; textSize = 12f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
+                })
+                addView(TextView(this@MainActivity).apply {
+                    text = subtitle; textSize = 9f; setTextColor(0xFFE0E0E0.toInt())
+                })
+            }, LinearLayout.LayoutParams(0, -2, 1f))
             cell.layoutParams = GridLayout.LayoutParams().apply { width = dp(148); height = dp(58); setMargins(dp(3), dp(3), dp(3), dp(3)) }
             quickTiles.addView(cell)
         }
-        quickTile("Wi-Fi", "Jaringan nirkabel", Settings.ACTION_WIFI_SETTINGS, false)
-        quickTile("Bluetooth", "Perangkat terdekat", Settings.ACTION_BLUETOOTH_SETTINGS, false)
-        quickTile("Tampilan", "Layar dan resolusi", Settings.ACTION_DISPLAY_SETTINGS, false)
-        quickTile("Suara", "Output audio", Settings.ACTION_SOUND_SETTINGS, false)
-        quickTile("Aksesibilitas", "Kontrol dan akses", Settings.ACTION_ACCESSIBILITY_SETTINGS, false)
-        quickTile("Aplikasi", "Kelola aplikasi", Settings.ACTION_APPLICATION_SETTINGS, false)
+        quickTile("Wi-Fi", "Jaringan nirkabel", Settings.ACTION_WIFI_SETTINGS, R.drawable.ic_quick_wifi)
+        quickTile("Bluetooth", "Perangkat terdekat", Settings.ACTION_BLUETOOTH_SETTINGS, R.drawable.ic_quick_bluetooth)
+        quickTile("Tampilan", "Layar dan resolusi", Settings.ACTION_DISPLAY_SETTINGS, R.drawable.ic_quick_display)
+        quickTile("Suara", "Output audio", Settings.ACTION_SOUND_SETTINGS, R.drawable.ic_quick_volume)
+        quickTile("Aksesibilitas", "Kontrol dan akses", Settings.ACTION_ACCESSIBILITY_SETTINGS, R.drawable.ic_quick_accessibility)
+        quickTile("Aplikasi", "Kelola aplikasi", Settings.ACTION_APPLICATION_SETTINGS, R.drawable.ic_quick_apps)
         quickPanel.addView(quickTiles, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         quickPanel.addView(View(this).apply { setBackgroundColor(0x44FFFFFF) }, LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(10); bottomMargin = dp(8) })
         quickPanel.addView(TextView(this).apply {
@@ -741,9 +753,23 @@ class MainActivity : Activity() {
                 }
             }
             val title = DesktopWidgetCatalog.items.first { it.id == id }.label
-            card.addView(TextView(this).apply {
-                text = title; textSize = 12f; typeface = Typeface.DEFAULT_BOLD
-                setTextColor(0xFFF4F6FA.toInt())
+            val widgetIcon = when (id) {
+                "clock" -> R.drawable.ic_widget_clock
+                "calendar" -> R.drawable.ic_widget_calendar
+                "device" -> R.drawable.ic_widget_device
+                else -> R.drawable.ic_widget_settings
+            }
+            card.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                addView(ImageView(this@MainActivity).apply {
+                    setImageResource(widgetIcon)
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                }, LinearLayout.LayoutParams(dp(20), dp(20)).apply { rightMargin = dp(8) })
+                addView(TextView(this@MainActivity).apply {
+                    text = title; textSize = 12f; typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(0xFFF4F6FA.toInt())
+                })
             })
             val detail = when (id) {
                 "clock" -> SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
@@ -1057,6 +1083,7 @@ class MainActivity : Activity() {
             "⚙" -> R.drawable.ic_task_settings
             "◉" -> R.drawable.ic_task_notifications
             "⌁" -> R.drawable.ic_task_network
+            "⏻" -> R.drawable.ic_task_power
             else -> 0
         }
         text = if (assetName == null) symbol else ""
