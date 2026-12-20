@@ -144,6 +144,19 @@ class LauncherConfigTest {
     }
 
     @Test
+    fun appCatalogSearchMatchesLabelsWithoutCaseSensitivity() {
+        assertTrue(LauncherAppCatalog.matchesLabel("YouTube", "tube"))
+        assertTrue(LauncherAppCatalog.matchesLabel("YouTube", "  "))
+        assertFalse(LauncherAppCatalog.matchesLabel("YouTube", "netflix"))
+    }
+
+    @Test
+    fun appCatalogSortsLabelsUsingRequestedLocale() {
+        val labels = listOf("YouTube", "Netflix", "Amazon")
+        assertEquals(listOf("Amazon", "Netflix", "YouTube"), LauncherAppCatalog.sortedLabels(labels, java.util.Locale.US))
+    }
+
+    @Test
     fun recentAppsMoveToTheEndAndRespectTheLimit() {
         val updated = LauncherState.appendRecent(linkedSetOf("a", "b", "c"), "a", 3)
         assertEquals(listOf("b", "c", "a"), updated.toList())
