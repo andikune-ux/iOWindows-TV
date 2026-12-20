@@ -1,6 +1,7 @@
 package dev.andikune.iowindowstv
 
 import android.annotation.SuppressLint
+import android.annotation.TargetApi
 
 import android.app.Activity
 import android.app.ActivityOptions
@@ -1507,6 +1508,7 @@ class MainActivity : Activity() {
         launchAppIntent(component.packageName, Intent(Intent.ACTION_MAIN).setComponent(component))
     }
 
+    @TargetApi(Build.VERSION_CODES.N)
     private fun launchAppIntent(pkg: String, intent: Intent) {
         val unavailableReason = freeformUnavailableReason(intent)
         if (unavailableReason != null) {
