@@ -1367,6 +1367,11 @@ class MainActivity : Activity() {
         quickPanel.visibility = if (activePanel == 2) View.VISIBLE else View.GONE
         notificationPanel.visibility = if (activePanel == 3) View.VISIBLE else View.GONE
         when (activePanel) {
+            1 -> animatePanelIn(startPanel)
+            2 -> animatePanelIn(quickPanel)
+            3 -> animatePanelIn(notificationPanel)
+        }
+        when (activePanel) {
             1 -> { search.setText(""); renderStart(""); search.requestFocus() }
             2 -> {
                 if (::quickWifiStatus.isInitialized) updateQuickWifiStatus()
@@ -1384,6 +1389,18 @@ class MainActivity : Activity() {
             }
             else -> handler.removeCallbacks(notificationRefreshTask).also { root.requestFocus() }
         }
+    }
+
+    private fun animatePanelIn(panel: View) {
+        panel.animate().cancel()
+        panel.alpha = 0f
+        panel.translationY = dp(12).toFloat()
+        panel.animate()
+            .alpha(1f)
+            .translationY(0f)
+            .setDuration(180L)
+            .setInterpolator(android.view.animation.DecelerateInterpolator())
+            .start()
     }
 
     private val taskbarIconCache = mutableMapOf<String, android.graphics.drawable.Drawable?>()
