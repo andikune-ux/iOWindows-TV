@@ -52,4 +52,14 @@ class LauncherConfigTest {
         assertEquals(listOf("c", "a", "d"), limited.toList())
         assertFalse(limited.contains("b"))
     }
+
+    @Test
+    fun desktopWidgetSelectionRejectsUnknownIdsAndDuplicates() {
+        assertEquals(listOf("clock", "device"), DesktopWidgetCatalog.sanitize(listOf("clock", "unknown", "clock", "device")))
+    }
+
+    @Test
+    fun desktopWidgetDefaultsAreAvailableInCatalog() {
+        assertTrue(DesktopWidgetCatalog.defaults.all { id -> DesktopWidgetCatalog.items.any { it.id == id } })
+    }
 }
