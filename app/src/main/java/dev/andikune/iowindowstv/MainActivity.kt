@@ -252,19 +252,140 @@ class MainActivity : Activity() {
     }
 
     private fun showRecentApps() {
-        val recentApps = recent.toList().asReversed()
-            .mapNotNull { pkg -> apps.firstOrNull { it.pkg == pkg } }
-        if (recentApps.isEmpty()) {
-            Toast.makeText(this, "Belum ada aplikasi terbaru", Toast.LENGTH_SHORT).show()
-            return
+        val dialogContent = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(4), dp(16), dp(8))
         }
-        AlertDialog.Builder(this)
-            .setTitle("Aplikasi terbaru")
-            .setItems(recentApps.map { it.label }.toTypedArray()) { _, which ->
-                recentApps.getOrNull(which)?.let { launchApp(it.pkg) }
+        val desktopHeader = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), dp(9), dp(12), dp(9))
+            background = rounded(0xFF343A43.toInt(), 8)
+        }
+        desktopHeader.addView(TextView(this).apply {
+            text = "▦"
+            textSize = 19f
+            setTextColor(0xFF9CCBFA.toInt())
+        }, LinearLayout.LayoutParams(dp(30), dp(30)))
+        desktopHeader.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(TextView(this@MainActivity).apply {
+                text = "Desktop saat ini"
+                textSize = 12f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.WHITE)
+            })
+            addView(TextView(this@MainActivity).apply {
+                text = "Ruang kerja iOWindows TV"
+                textSize = 10f
+                setTextColor(0xFFBFC8D5.toInt())
+            })
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        dialogContent.addView(desktopHeader, LinearLayout.LayoutParams(-1, dp(54)))
+        dialogContent.addView(TextView(this).apply {
+            text = "Aplikasi terbaru"
+            textSize = 14f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            setPadding(dp(2), dp(14), 0, dp(8))
+        })
+        val grid = GridLayout(this).apply {
+            columnCount = 2
+            useDefaultMargins = false
+        }
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            addView(grid)
+        }
+        fun renderCards() {
+            grid.removeAllViews()
+            val recentApps = recent.toList().asReversed()
+                .mapNotNull { pkg -> apps.firstOrNull { it.pkg == pkg } }
+            if (recentApps.isEmpty()) {
+                grid.addView(TextView(this).apply {
+                    text = "Belum ada aplikasi dalam riwayat. Aplikasi yang dibuka dari launcher akan muncul di sini."
+                    textSize = 12f
+                    setTextColor(0xFFD5DCE6.toInt())
+                    setPadding(dp(8), dp(18), dp(8), dp(18))
+                }, GridLayout.LayoutParams().apply { width = dp(300) })
+                return
             }
+            recentApps.forEach { app ->
+                val card = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER
+                    setPadding(dp(8), dp(10), dp(8), dp(8))
+                    background = rounded(0xFF353A42.toInt(), 8)
+                    isFocusable = true
+                    isClickable = true
+                    setOnClickListener { dialog.dismiss(); launchApp(app.pkg) }
+                    setOnFocusChangeListener { view, focused ->
+                        view.background = rounded(if (focused) 0xFF4B5969.toInt() else 0xFF353A42.toInt(), 8)
+                    }
+                }
+                val top = FrameLayout(this)
+                top.addView(ImageView(this).apply {
+                    setImageDrawable(app.icon)
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                }, FrameLayout.LayoutParams(dp(42), dp(42), Gravity.CENTER))
+                val remove = TextView(this).apply {
+                    text = "×"
+                    textSize = 17f
+                    gravity = Gravity.CENTER
+                    setTextColor(0xFFE7EAF0.toInt())
+                    isFocusable = true
+                    isClickable = true
+                    contentDescription = "Hapus ${app.label} dari riwayat"
+                    background = rounded(0xFF50545B.toInt(), 20)
+                    setOnClickListener {
+                        recent.remove(app.pkg)
+                        saveState()
+                        renderTaskbarApps()
+                        renderCards()
+                    }
+                }
+                top.addView(remove, FrameLayout.LayoutParams(dp(26), dp(26), Gravity.END or Gravity.TOP))
+                card.addView(top, LinearLayout.LayoutParams(-1, dp(48)))
+                card.addView(TextView(this).apply {
+                    text = app.label
+                    textSize = 11f
+                    maxLines = 2
+                    gravity = Gravity.CENTER
+                    setTextColor(Color.WHITE)
+                    setPadding(0, dp(7), 0, dp(5))
+                }, LinearLayout.LayoutParams(-1, dp(38)))
+                card.addView(TextView(this).apply {
+                    text = "Buka aplikasi  ›"
+                    textSize = 10f
+                    gravity = Gravity.CENTER
+                    setTextColor(0xFF9CCBFA.toInt())
+                }, LinearLayout.LayoutParams(-1, dp(25)))
+                grid.addView(card, GridLayout.LayoutParams().apply {
+                    width = dp(142)
+                    height = dp(132)
+                    setMargins(dp(3), dp(3), dp(3), dp(3))
+                })
+            }
+        }
+        renderCards()
+        dialogContent.addView(scroll, LinearLayout.LayoutParams(-1, dp(300)).apply {
+            topMargin = dp(5)
+        })
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Task View")
+            .setView(dialogContent)
             .setNegativeButton("Tutup", null)
-            .show()
+            .setNeutralButton("Hapus semua riwayat", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                recent.clear()
+                saveState()
+                renderTaskbarApps()
+                renderCards()
+            }
+        }
+        dialog.show()
     }
 
     private fun windowsTaskbarIcon(fileName: String): android.graphics.drawable.Drawable? {
