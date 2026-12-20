@@ -15,6 +15,20 @@ class LauncherConfigTest {
     }
 
     @Test
+    fun launcherActivitiesKeepDistinctComponentsAndRemoveDuplicateQueries() {
+        val queried = listOf(
+            "com.example/.TvHome",
+            "com.example/.TvHome",
+            "com.example/.Settings",
+            "com.other/.Main"
+        )
+        assertEquals(
+            listOf("com.example/.TvHome", "com.example/.Settings", "com.other/.Main"),
+            LauncherState.uniqueActivitiesByComponent(queried) { it }
+        )
+    }
+
+    @Test
     fun textSizesFollowResponsiveUiScale() {
         assertEquals(12f, LauncherState.scaledTextSize(10f, 1.2f), 0.001f)
         assertEquals(8f, LauncherState.scaledTextSize(10f, 0.8f), 0.001f)
