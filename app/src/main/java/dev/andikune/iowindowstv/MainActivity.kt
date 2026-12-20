@@ -1758,12 +1758,18 @@ class MainActivity : Activity() {
         setStroke(dp(2), 0xFF60AFFF.toInt())
     }
 
+    // Acrylic-inspired panel surface: translucent layered graphite with a soft edge highlight.
+    // True background blur is firmware/window dependent; this fallback remains compatible with Android 6+.
     internal fun panelSurface(color: Int, radius: Int) = GradientDrawable(
         GradientDrawable.Orientation.TOP_BOTTOM,
-        intArrayOf(color, (color and 0x00FFFFFF) or 0xE01C1E22.toInt())
+        intArrayOf(
+            (color and 0x00FFFFFF) or 0xD92B2D30.toInt(),
+            (color and 0x00FFFFFF) or 0xD01C1E22.toInt(),
+            (color and 0x00FFFFFF) or 0xD91A1C20.toInt()
+        )
     ).apply {
-        cornerRadius = dp(radius).toFloat()
-        setStroke(dp(1), 0x45FFFFFF)
+        cornerRadius = dp(radius.coerceAtLeast(12)).toFloat()
+        setStroke(dp(1), 0x66FFFFFF)
     }
     internal fun scaledSp(value: Float): Float = LauncherState.scaledTextSize(value, uiScale)
     internal fun dp(value: Int): Int = (value * resources.displayMetrics.density * uiScale + 0.5f).toInt()
