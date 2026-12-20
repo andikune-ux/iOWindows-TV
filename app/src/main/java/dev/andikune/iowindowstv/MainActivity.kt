@@ -1,6 +1,7 @@
 package dev.andikune.iowindowstv
 
 import android.app.Activity
+import android.media.AudioManager
 import android.bluetooth.BluetoothAdapter
 import android.app.role.RoleManager
 import android.app.AlertDialog
@@ -270,9 +271,9 @@ class MainActivity : Activity() {
         }
         systemTray.addView(taskButton("⌁", "Jaringan dan pengaturan cepat") { togglePanel(2) },
             LinearLayout.LayoutParams(dp(38), dp(46)))
-        systemTray.addView(taskButton("♫", "Pengaturan suara") { openSystemAction(Settings.ACTION_SOUND_SETTINGS) },
+        systemTray.addView(taskButton("♫", "Kontrol volume") { showVolumeControl() },
             LinearLayout.LayoutParams(dp(36), dp(46)))
-        systemTray.addView(taskButton("▰", "Status baterai dan pengaturan daya") { togglePanel(2) },
+        systemTray.addView(taskButton("▰", "Status baterai dan pengaturan daya") { showBatteryOptions() },
             LinearLayout.LayoutParams(dp(36), dp(46)))
         systemTray.addView(taskButton("◉", "Kalender dan notifikasi") { togglePanel(3) },
             LinearLayout.LayoutParams(dp(38), dp(46)))
@@ -579,7 +580,7 @@ class MainActivity : Activity() {
                 setPadding(dp(10), dp(7), dp(8), dp(6))
                 background = rounded(if (selected) 0xFF0067C0.toInt() else 0xFF4A4A4A.toInt(), 5)
                 isFocusable = true; isClickable = true
-                setOnClickListener { if (label == "Bluetooth") handleBluetoothTileClick(action) else openSystemAction(action) }
+                setOnClickListener { when (label) { "Bluetooth" -> handleBluetoothTileClick(action); "Suara" -> showVolumeControl(); else -> openSystemAction(action) } }
                 setOnFocusChangeListener { v, focused ->
                     val fill = if (focused) 0xFF50565E.toInt() else if (label == "Wi-Fi" && wifiIsConnected() || label == "Bluetooth" && bluetoothConnectionLabel() == "Bluetooth aktif") 0xFF0067C0.toInt() else if (selected) 0xFF0067C0.toInt() else 0xFF4A4A4A.toInt()
                     v.background = if (focused) focusSurface(fill, 5) else rounded(fill, 5)
@@ -616,12 +617,16 @@ class MainActivity : Activity() {
         quickTile("Aplikasi", "Kelola aplikasi", Settings.ACTION_APPLICATION_SETTINGS, R.drawable.ic_quick_apps)
         quickPanel.addView(quickTiles, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         quickPanel.addView(TextView(this).apply {
-            text = "▰  " + batteryStatusLabel()
+            text = "▰  " + batteryStatusLabel() + "   ›"
             textSize = 10f
             setTextColor(0xFFE0E0E0.toInt())
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(10), dp(5), dp(8), dp(5))
             background = rounded(0x334A4A4A, 5)
+            isFocusable = true
+            isClickable = true
+            contentDescription = "Buka informasi baterai dan pengaturan daya"
+            setOnClickListener { showBatteryOptions() }
             quickBatteryStatus = this
         }, LinearLayout.LayoutParams(-1, dp(30)).apply { topMargin = dp(5) })
         quickPanel.addView(View(this).apply { setBackgroundColor(0x44FFFFFF) }, LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(10); bottomMargin = dp(8) })
@@ -1572,10 +1577,67 @@ class MainActivity : Activity() {
             .setNegativeButton("Batal", null).show()
     }
 
+    private fun showVolumeControl() {
+        val audio = getSystemService(AUDIO_SERVICE) as AudioManager
+        val stream = AudioManager.STREAM_MUSIC
+        val maxVolume = audio.getStreamMaxVolume(stream).coerceAtLeast(1)
+        val currentVolume = audio.getStreamVolume(stream).coerceIn(0, maxVolume)
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), dp(4))
+        }
+        val value = TextView(this).apply {
+            text = "Volume media: " + (currentVolume * 100 / maxVolume) + "%"
+            textSize = 13f
+            setTextColor(Color.WHITE)
+        }
+        val slider = SeekBar(this).apply {
+            max = maxVolume
+            progress = currentVolume
+            contentDescription = "Atur volume media"
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    if (fromUser) {
+                        audio.setStreamVolume(stream, progress, 0)
+                        value.text = "Volume media: " + (progress * 100 / maxVolume) + "%"
+                    }
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+                override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
+            })
+        }
+        content.addView(value)
+        content.addView(slider, LinearLayout.LayoutParams(-1, dp(48)))
+        AlertDialog.Builder(this)
+            .setTitle("Volume")
+            .setView(content)
+            .setNeutralButton(if (currentVolume == 0) "Aktifkan suara" else "Bisukan") { _, _ ->
+                audio.setStreamVolume(stream, if (currentVolume == 0) (maxVolume / 2).coerceAtLeast(1) else 0, 0)
+            }
+            .setPositiveButton("Pengaturan suara") { _, _ -> openSystemAction(Settings.ACTION_SOUND_SETTINGS) }
+            .setNegativeButton("Tutup", null)
+            .show()
+    }
+
+    private fun showBatteryOptions() {
+        AlertDialog.Builder(this)
+            .setTitle("Baterai dan daya")
+            .setMessage(batteryStatusLabel() + "\n\nPengaturan lanjutan dikelola oleh Android dan perangkat TV.")
+            .setPositiveButton("Pengaturan daya") { _, _ ->
+                openSystemAction(Settings.ACTION_BATTERY_SAVER_SETTINGS)
+            }
+            .setNegativeButton("Tutup", null)
+            .show()
+    }
+
     private fun showPowerMenu() {
         AlertDialog.Builder(this).setTitle("Daya")
-            .setItems(arrayOf("Tidur / kembali ke latar", "Pengaturan perangkat")) { _, which ->
-                if (which == 0) moveTaskToBack(true) else openSettings()
+            .setItems(arrayOf("Tidur / kembali ke latar", "Pengaturan daya Android", "Pengaturan perangkat")) { _, which ->
+                when (which) {
+                    0 -> moveTaskToBack(true)
+                    1 -> openSystemAction(Settings.ACTION_BATTERY_SAVER_SETTINGS)
+                    else -> openSettings()
+                }
             }.setNegativeButton("Batal", null).show()
     }
 
@@ -1695,7 +1757,7 @@ class MainActivity : Activity() {
             2 -> {
                 if (::quickWifiStatus.isInitialized) updateQuickWifiStatus()
                 if (::quickBluetoothStatus.isInitialized) updateQuickBluetoothStatus()
-                if (::quickBatteryStatus.isInitialized) quickBatteryStatus.text = batteryStatusLabel()
+                if (::quickBatteryStatus.isInitialized) quickBatteryStatus.text = "▰  " + batteryStatusLabel() + "   ›"
                 (quickPanel.getChildAt(1) as? ViewGroup)?.getChildAt(0)?.requestFocus()
             }
             3 -> {
