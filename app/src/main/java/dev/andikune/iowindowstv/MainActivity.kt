@@ -1177,6 +1177,7 @@ class MainActivity : Activity() {
         }
     }
 
+    @SuppressLint("WrongConstant")
     @Deprecated("Dipertahankan untuk kompatibilitas Android 6")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
