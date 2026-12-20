@@ -621,17 +621,6 @@ class MainActivity : Activity() {
     internal fun openMyComputer() = windowsFileManager.openComputer()
     internal fun openRecycleBin() = windowsFileManager.openRecycleBin()
 
-    internal fun requestStorageFolder() {
-        try {
-            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
-                    Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
-            }, REQUEST_STORAGE_TREE)
-        } catch (_: Exception) {
-            Toast.makeText(this, "Pemilih folder Android tidak tersedia.", Toast.LENGTH_SHORT).show()
-        }
-    }
-
     private fun desktopAppTile(app: LauncherAppEntry): View {
         val tile = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1183,15 +1172,6 @@ class MainActivity : Activity() {
     @Deprecated("Dipertahankan untuk kompatibilitas Android 6")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == REQUEST_STORAGE_TREE) {
-            if (resultCode == RESULT_OK) {
-                val uri = data?.data ?: return
-                val flags = data.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-                runCatching { contentResolver.takePersistableUriPermission(uri, flags) }
-                windowsFileManager.onStorageTreeSelected(uri)
-            }
-            return
-        }
         if (requestCode != wallpaperPickerRequest || resultCode != RESULT_OK) return
         val uri = data?.data ?: return
         try {

@@ -408,31 +408,38 @@ internal class WindowsFileManager(private val activity: MainActivity) {
         return target
     }
 
-    private fun copyRecursivelySafe(source: File, target: File): Boolean = try {
-        if (source.isDirectory) {
-            if (!target.mkdir()) return false
-            val children = source.listFiles() ?: return false
-            for (child in children) {
-                if (!copyRecursivelySafe(child, File(target, child.name))) {
-                    deleteRecursivelySafe(target)
-                    return false
+    private fun copyRecursivelySafe(source: File, target: File): Boolean {
+        return try {
+            if (source.isDirectory) {
+                if (!target.mkdir()) return false
+                val children = source.listFiles() ?: return false
+                for (child in children) {
+                    if (!copyRecursivelySafe(child, File(target, child.name))) {
+                        deleteRecursivelySafe(target)
+                        return false
+                    }
+                }
+            } else {
+                source.inputStream().use { input ->
+                    target.outputStream().use { output -> input.copyTo(output) }
                 }
             }
-        } else {
-            source.inputStream().use { input ->
-                target.outputStream().use { output -> input.copyTo(output) }
-            }
+            true
+        } catch (_: Exception) {
+            deleteRecursivelySafe(target)
+            false
         }
-        true
-    } catch (_: Exception) { deleteRecursivelySafe(target); false }
+    }
 
-    private fun deleteRecursivelySafe(file: File): Boolean = try {
-        if (file.isDirectory) {
-            val children = file.listFiles() ?: return false
-            for (child in children) if (!deleteRecursivelySafe(child)) return false
-        }
-        !file.exists() || file.delete()
-    } catch (_: Exception) { false }
+    private fun deleteRecursivelySafe(file: File): Boolean {
+        return try {
+            if (file.isDirectory) {
+                val children = file.listFiles() ?: return false
+                for (child in children) if (!deleteRecursivelySafe(child)) return false
+            }
+            !file.exists() || file.delete()
+        } catch (_: Exception) { false }
+    }
 
     private fun readTrash(): MutableList<Triple<String, String, String>> = runCatching {
         val array = JSONArray(trashIndex)
