@@ -1148,36 +1148,58 @@ class MainActivity : Activity() {
                 isFocusable = true
                 isClickable = true
                 contentDescription = "$id, ukuran ${arrayOf("kecil", "sedang", "besar")[widgetSize]}. Tekan untuk pengaturan widget."
-                setOnClickListener { if (movingDesktopWidgetId == null) showDesktopWidgetActions(id) }
-                setOnLongClickListener {
-                    val clip = android.content.ClipData.newPlainText("desktop-widget", id)
-                    @Suppress("DEPRECATION")
-                    startDrag(clip, View.DragShadowBuilder(this), id, 0)
-                }
-                setOnDragListener { target, event ->
-                    when (event.action) {
-                        android.view.DragEvent.ACTION_DRAG_STARTED -> event.clipDescription?.hasMimeType("text/plain") == true
-                        android.view.DragEvent.ACTION_DRAG_ENTERED -> {
-                            target.alpha = 0.65f
+                // Gesture sentuh ditangani pada kartu agar seluruh permukaan widget dapat digeser.
+                var touchStartX = 0f
+                var touchStartY = 0f
+                var widgetStartX = 0f
+                var widgetStartY = 0f
+                var touchMoved = false
+                setOnTouchListener { _, event ->
+                    val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
+                    when (event.actionMasked) {
+                        android.view.MotionEvent.ACTION_DOWN -> {
+                            touchStartX = event.rawX
+                            touchStartY = event.rawY
+                            widgetStartX = frame.x
+                            widgetStartY = frame.y
+                            touchMoved = false
                             true
                         }
-                        android.view.DragEvent.ACTION_DRAG_EXITED -> {
-                            target.alpha = 1f
-                            true
-                        }
-                        android.view.DragEvent.ACTION_DROP -> {
-                            val draggedId = event.clipData?.getItemAt(0)?.text?.toString().orEmpty()
-                            val order = selectedDesktopWidgets().toMutableList()
-                            if (draggedId in order && id in order && draggedId != id) {
-                                order.remove(draggedId)
-                                order.add(order.indexOf(id).coerceAtLeast(0), draggedId)
-                                saveDesktopWidgetOrder(order)
-                                renderDesktopWidgets()
+                        android.view.MotionEvent.ACTION_MOVE -> {
+                            val dx = event.rawX - touchStartX
+                            val dy = event.rawY - touchStartY
+                            if (!touchMoved && (kotlin.math.abs(dx) > slop || kotlin.math.abs(dy) > slop)) {
+                                touchMoved = true
+                                frame.foreground = focusSurface(0x22315B82, 12)
+                            }
+                            if (touchMoved) {
+                                val maxX = (desktopWidgets.width - frame.width).coerceAtLeast(0)
+                                val maxY = (desktopWidgets.height - frame.height).coerceAtLeast(0)
+                                frame.x = (widgetStartX + dx).coerceIn(0f, maxX.toFloat())
+                                frame.y = (widgetStartY + dy).coerceIn(0f, maxY.toFloat())
                             }
                             true
                         }
-                        android.view.DragEvent.ACTION_DRAG_ENDED -> {
-                            target.alpha = 1f
+                        android.view.MotionEvent.ACTION_UP -> {
+                            if (touchMoved) {
+                                val unit = resources.displayMetrics.density * uiScale
+                                prefs.edit()
+                                    .putInt("desktop_widget_x_$id", (frame.x / unit).toInt())
+                                    .putInt("desktop_widget_y_$id", (frame.y / unit).toInt())
+                                    .apply()
+                                frame.foreground = null
+                                Toast.makeText(context, "Posisi widget disimpan", Toast.LENGTH_SHORT).show()
+                            } else if (movingDesktopWidgetId == null) {
+                                showDesktopWidgetActions(id)
+                            }
+                            true
+                        }
+                        android.view.MotionEvent.ACTION_CANCEL -> {
+                            if (touchMoved) {
+                                frame.x = widgetStartX
+                                frame.y = widgetStartY
+                                frame.foreground = null
+                            }
                             true
                         }
                         else -> true
