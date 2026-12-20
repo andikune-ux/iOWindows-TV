@@ -781,19 +781,16 @@ class MainActivity : Activity() {
         listOf("Sn", "Sl", "Rb", "Km", "Jm", "Sb", "Mg").forEach {
             calendarGrid.addView(calendarCell(it, false, true))
         }
-        val offset = (month.get(Calendar.DAY_OF_WEEK) + 5) % 7
-        repeat(offset) { calendarGrid.addView(calendarCell("", false)) }
-        val selectedDate = selectedCalendarDateMillis?.let { Calendar.getInstance().apply { timeInMillis = it } }
-        for (day in 1..month.getActualMaximum(Calendar.DAY_OF_MONTH)) {
-            val isToday = month.get(Calendar.YEAR) == today.get(Calendar.YEAR) &&
-                month.get(Calendar.MONTH) == today.get(Calendar.MONTH) &&
-                day == today.get(Calendar.DAY_OF_MONTH)
-            val dayDate = (month.clone() as Calendar).apply { set(Calendar.DAY_OF_MONTH, day) }
-            val isSelected = selectedDate != null &&
-                selectedDate.get(Calendar.YEAR) == dayDate.get(Calendar.YEAR) &&
-                selectedDate.get(Calendar.MONTH) == dayDate.get(Calendar.MONTH) &&
-                selectedDate.get(Calendar.DAY_OF_MONTH) == dayDate.get(Calendar.DAY_OF_MONTH)
-            calendarGrid.addView(calendarCell(day.toString(), isToday, date = dayDate, selected = isSelected))
+        CalendarGridModel.cells(month, today, selectedCalendarDateMillis).forEach { cell ->
+            val date = cell.date
+            calendarGrid.addView(
+                calendarCell(
+                    cell.day?.toString() ?: "",
+                    cell.isToday,
+                    date = date,
+                    selected = cell.isSelected
+                )
+            )
         }
     }
 
