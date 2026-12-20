@@ -1837,9 +1837,9 @@ class MainActivity : Activity() {
             panel.translationY = 0f
         }
         activePanel = LauncherPanelState.toggle(activePanel, which)
-        startPanel.visibility = if (activePanel == 1) View.VISIBLE else View.GONE
-        quickPanel.visibility = if (activePanel == 2) View.VISIBLE else View.GONE
-        notificationPanel.visibility = if (activePanel == 3) View.VISIBLE else View.GONE
+        startPanel.visibility = if (LauncherPanelState.isVisible(LauncherPanelState.START, activePanel)) View.VISIBLE else View.GONE
+        quickPanel.visibility = if (LauncherPanelState.isVisible(LauncherPanelState.QUICK_SETTINGS, activePanel)) View.VISIBLE else View.GONE
+        notificationPanel.visibility = if (LauncherPanelState.isVisible(LauncherPanelState.NOTIFICATIONS, activePanel)) View.VISIBLE else View.GONE
         when (activePanel) {
             1 -> animatePanelIn(startPanel)
             2 -> animatePanelIn(quickPanel)
