@@ -60,3 +60,8 @@ Minimum SDK 23 (Android 6.0). Launcher memakai intent category HOME, LEANBACK_LA
 - Evaluasi performa startup, konsumsi memori, dan ukuran APK pada perangkat kelas rendah.
 
 Fitur yang membuka halaman sistem Android merupakan pintasan; launcher tidak mengubah toggle perangkat secara langsung. Menu daya hanya memindahkan launcher ke latar belakang dan tidak mematikan atau me-reboot perangkat.
+
+
+## Ikon Windows 11
+
+Taskbar memakai aset ICO Windows 11 lokal untuk Start, Search, Task View, Settings, Network, dan Calendar. Aset disimpan di `app/src/main/assets/windows11/`, dimuat dari penyimpanan aplikasi, dan sumbernya dicatat di [dokumen atribusi ikon](docs/ASET-IKON-WINDOWS11.md). Tidak ada unduhan ikon saat aplikasi berjalan.
