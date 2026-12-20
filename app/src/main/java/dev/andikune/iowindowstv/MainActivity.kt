@@ -829,7 +829,7 @@ class MainActivity : Activity() {
     }
 
     private fun calendarCell(value: String, today: Boolean, heading: Boolean = false, date: Calendar? = null, selected: Boolean = false) = TextView(this).apply {
-        text = value; textSize = if (heading) 9f else 10f; gravity = Gravity.CENTER
+        text = value; textSize = scaledSp(if (heading) 9f else 10f); gravity = Gravity.CENTER
         setTextColor(when { today || date != null -> Color.WHITE; heading -> 0xFFBDBDBD.toInt(); else -> 0xFFE6E6E6.toInt() })
         if (today) background = rounded(0xFF0067C0.toInt(), 18)
         if (selected) {
@@ -1452,7 +1452,7 @@ class MainActivity : Activity() {
                 text = detail
                 if (id == "clock") tag = "clock-widget-value"
                 if (id == "calendar") tag = "calendar-widget-value"
-                textSize = when (widgetSize) { 0 -> 9f; 2 -> 13f; else -> 11f }
+                textSize = scaledSp(when (widgetSize) { 0 -> 9f; 2 -> 13f; else -> 11f })
                 setTextColor(0xFFD8DEE8.toInt())
                 maxLines = if (id == "clock" && prefs.getInt("desktop_widget_clock_template", 0) != 0) 3 else if (widgetSize == 0) 1 else 3
                 setPadding(0, dp(6), 0, 0)
@@ -2224,6 +2224,6 @@ class MainActivity : Activity() {
         cornerRadius = dp(radius).toFloat()
         setStroke(dp(1), 0x45FFFFFF)
     }
-    private fun scaledSp(value: Float): Float = value * uiScale
+    private fun scaledSp(value: Float): Float = LauncherState.scaledTextSize(value, uiScale)
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density * uiScale + 0.5f).toInt()
 }
