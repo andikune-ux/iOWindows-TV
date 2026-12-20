@@ -7,6 +7,11 @@ internal object LauncherState {
         return raw.coerceIn(0.8f, 1.25f)
     }
 
+    fun scaledTextSize(sizeSp: Float, scale: Float): Float {
+        require(sizeSp >= 0f && scale > 0f)
+        return sizeSp * scale
+    }
+
     fun togglePinned(current: Set<String>, packageName: String): Set<String> {
         require(packageName.isNotBlank())
         return LinkedHashSet(current).apply {
