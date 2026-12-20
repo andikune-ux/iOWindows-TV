@@ -1744,7 +1744,6 @@ class MainActivity : Activity() {
         notificationList.removeAllViews()
         val accessEnabled = hasNotificationAccess()
         val raw = getSharedPreferences("launcher_notifications", MODE_PRIVATE).getString("items", "[]") ?: "[]"
-        data class NotificationEntry(val display: String, val packageName: String, val key: String)
         val items = try {
             val array = JSONArray(raw)
             (0 until array.length()).mapNotNull { index ->
