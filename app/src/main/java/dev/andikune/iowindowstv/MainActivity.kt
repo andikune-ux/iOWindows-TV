@@ -46,6 +46,7 @@ class MainActivity : Activity() {
     private lateinit var startHeading: View
     private lateinit var quickPanel: LinearLayout
     private lateinit var quickWifiStatus: TextView
+    private lateinit var quickWifiTile: View
     private lateinit var quickBatteryStatus: TextView
     private lateinit var notificationPanel: LinearLayout
     private lateinit var notificationList: LinearLayout
@@ -535,7 +536,7 @@ class MainActivity : Activity() {
                 isFocusable = true; isClickable = true
                 setOnClickListener { openSystemAction(action) }
                 setOnFocusChangeListener { v, focused ->
-                    v.background = rounded(if (focused) 0xFF626262.toInt() else if (selected) 0xFF0067C0.toInt() else 0xFF4A4A4A.toInt(), 5)
+                    v.background = rounded(if (focused) 0xFF626262.toInt() else if (label == "Wi-Fi" && wifiIsConnected()) 0xFF0067C0.toInt() else if (selected) 0xFF0067C0.toInt() else 0xFF4A4A4A.toInt(), 5)
                 }
             }
             cell.addView(ImageView(this).apply {
@@ -556,6 +557,7 @@ class MainActivity : Activity() {
                 })
             }, LinearLayout.LayoutParams(0, -2, 1f))
             cell.layoutParams = GridLayout.LayoutParams().apply { width = dp(148); height = dp(58); setMargins(dp(3), dp(3), dp(3), dp(3)) }
+            if (label == "Wi-Fi") quickWifiTile = cell
             quickTiles.addView(cell)
         }
         quickTile("Wi-Fi", "Jaringan nirkabel", Settings.ACTION_WIFI_SETTINGS, R.drawable.ic_quick_wifi)
@@ -566,11 +568,11 @@ class MainActivity : Activity() {
         quickTile("Aplikasi", "Kelola aplikasi", Settings.ACTION_APPLICATION_SETTINGS, R.drawable.ic_quick_apps)
         quickPanel.addView(quickTiles, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         quickPanel.addView(TextView(this).apply {
-            text = batteryStatusLabel()
+            text = "▰  " + batteryStatusLabel()
             textSize = 10f
             setTextColor(0xFFE0E0E0.toInt())
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(8), dp(5), dp(8), dp(5))
+            setPadding(dp(10), dp(5), dp(8), dp(5))
             background = rounded(0x334A4A4A, 5)
             quickBatteryStatus = this
         }, LinearLayout.LayoutParams(-1, dp(30)).apply { topMargin = dp(5) })
@@ -1361,11 +1363,7 @@ class MainActivity : Activity() {
         when (activePanel) {
             1 -> { search.setText(""); renderStart(""); search.requestFocus() }
             2 -> {
-                if (::quickWifiStatus.isInitialized) {
-                    val connected = wifiIsConnected()
-                    quickWifiStatus.text = wifiConnectionLabel()
-                    quickWifiStatus.setTextColor(if (connected) 0xFF9CCBFA.toInt() else 0xFFE0E0E0.toInt())
-                }
+                if (::quickWifiStatus.isInitialized) updateQuickWifiStatus()
                 if (::quickBatteryStatus.isInitialized) quickBatteryStatus.text = batteryStatusLabel()
                 quickPanel.getChildAt(1)?.requestFocus()
             }
@@ -1499,6 +1497,19 @@ class MainActivity : Activity() {
 
     private fun wifiConnectionLabel(): String =
         if (wifiIsConnected()) "Terhubung ke jaringan Wi-Fi" else "Tidak terhubung ke Wi-Fi"
+
+    private fun updateQuickWifiStatus() {
+        if (!::quickWifiStatus.isInitialized) return
+        val connected = wifiIsConnected()
+        quickWifiStatus.text = wifiConnectionLabel()
+        quickWifiStatus.setTextColor(if (connected) 0xFF9CCBFA.toInt() else 0xFFE0E0E0.toInt())
+        if (::quickWifiTile.isInitialized) {
+            quickWifiTile.background = rounded(
+                if (quickWifiTile.hasFocus()) 0xFF626262.toInt() else if (connected) 0xFF0067C0.toInt() else 0xFF4A4A4A.toInt(),
+                5
+            )
+        }
+    }
 
     private fun openSystemAction(action: String) {
         try { startActivity(Intent(action)); closePanels() } catch (_: Exception) { openSettings() }
