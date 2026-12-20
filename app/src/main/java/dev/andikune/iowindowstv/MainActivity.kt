@@ -720,8 +720,8 @@ class MainActivity : Activity() {
     private fun updateNotificationDate() {
         if (!::notificationDate.isInitialized || !::notificationYear.isInitialized) return
         val now = Date()
-        notificationDate.text = SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(now)
-        notificationYear.text = SimpleDateFormat("yyyy", Locale.getDefault()).format(now)
+        notificationDate.text = SimpleDateFormat("EEEE, d MMMM", Locale("id", "ID")).format(now)
+        notificationYear.text = SimpleDateFormat("yyyy", Locale("id", "ID")).format(now)
     }
 
     private fun buildCalendar(): View {
@@ -777,7 +777,7 @@ class MainActivity : Activity() {
             set(Calendar.DAY_OF_MONTH, 1)
             add(Calendar.MONTH, calendarMonthOffset)
         }
-        calendarMonthTitle.text = SimpleDateFormat("MMMM yyyy", Locale.getDefault()).format(month.time)
+        calendarMonthTitle.text = SimpleDateFormat("MMMM yyyy", Locale("id", "ID")).format(month.time)
         calendarGrid.removeAllViews()
         listOf("Sn", "Sl", "Rb", "Km", "Jm", "Sb", "Mg").forEach {
             calendarGrid.addView(calendarCell(it, false, true))
