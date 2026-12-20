@@ -878,8 +878,8 @@ class MainActivity : Activity() {
         )
         // Combine TV-optimized and ordinary launcher activities so hybrid TV boxes
         // do not hide apps merely because at least one Leanback app is installed.
-        val results = (tvResults + launcherResults).distinctBy {
-            ComponentName(it.activityInfo.packageName, it.activityInfo.name)
+        val results = LauncherState.uniqueActivitiesByComponent(tvResults + launcherResults) {
+            "${it.activityInfo.packageName}/${it.activityInfo.name}"
         }
         apps.clear()
         results.forEach { result ->
