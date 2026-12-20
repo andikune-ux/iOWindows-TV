@@ -185,40 +185,41 @@ class MainActivity : Activity() {
     }
 
     private fun buildTaskbar() {
+        // Windows 11-style full-width translucent taskbar with a centered app group.
         val bar = FrameLayout(this).apply {
-            background = rounded(0xE6222938.toInt(), 20)
-            setPadding(dp(10), dp(7), dp(10), dp(7))
+            background = rounded(0xE61C1C1C.toInt(), 0)
+            setPadding(dp(18), dp(4), dp(18), dp(4))
+            elevation = dp(14).toFloat()
         }
         val centerGroup = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-        centerGroup.addView(taskButton("⊞", "Start") { togglePanel(1) }, LinearLayout.LayoutParams(dp(48), dp(46)))
-        centerGroup.addView(taskButton("▦", "Semua aplikasi") { togglePanel(1) }, LinearLayout.LayoutParams(dp(46), dp(46)).apply { leftMargin = dp(5) })
-        centerGroup.addView(taskButton("⚙", "Pengaturan launcher") { showLauncherSettings() }, LinearLayout.LayoutParams(dp(46), dp(46)).apply { leftMargin = dp(5) })
+        centerGroup.addView(taskButton("⊞", "Start") { togglePanel(1) }, LinearLayout.LayoutParams(dp(48), dp(48)))
+        centerGroup.addView(taskButton("▦", "Cari dan semua aplikasi") { togglePanel(1); search.requestFocus() }, LinearLayout.LayoutParams(dp(48), dp(48)))
+        centerGroup.addView(taskButton("⚙", "Pengaturan launcher") { showLauncherSettings() }, LinearLayout.LayoutParams(dp(48), dp(48)))
         taskbarApps = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        centerGroup.addView(taskbarApps, LinearLayout.LayoutParams(-2, -1).apply { leftMargin = dp(7) })
+        centerGroup.addView(taskbarApps, LinearLayout.LayoutParams(-2, -1).apply { leftMargin = dp(8) })
         bar.addView(centerGroup, FrameLayout.LayoutParams(-2, -1, Gravity.CENTER))
 
         val systemTray = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
+            gravity = Gravity.CENTER_VERTICAL
         }
-        systemTray.addView(taskButton("◉", "Kalender dan notifikasi") { togglePanel(3) }, LinearLayout.LayoutParams(dp(42), dp(44)))
-        systemTray.addView(taskButton("⌁", "Pengaturan cepat") { togglePanel(2) }, LinearLayout.LayoutParams(dp(42), dp(44)).apply { leftMargin = dp(3) })
+        systemTray.addView(taskButton("⌁", "Jaringan dan pengaturan cepat") { togglePanel(2) }, LinearLayout.LayoutParams(dp(42), dp(46)))
+        systemTray.addView(taskButton("◉", "Kalender dan notifikasi") { togglePanel(3) }, LinearLayout.LayoutParams(dp(42), dp(46)))
         clock = TextView(this).apply {
-            textSize = 12f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
-            setPadding(dp(8), 0, dp(4), 0); isFocusable = true
+            textSize = 11f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            setPadding(dp(8), 0, dp(5), 0)
+            isFocusable = true
             setOnClickListener { togglePanel(3) }
-            setOnFocusChangeListener { v, f -> v.background = if (f) rounded(0xFF405875.toInt(), 12) else null }
+            setOnFocusChangeListener { v, focused -> v.background = if (focused) rounded(0xFF3A3A3A.toInt(), 6) else null }
         }
-        systemTray.addView(clock, LinearLayout.LayoutParams(dp(82), -1))
+        systemTray.addView(clock, LinearLayout.LayoutParams(dp(86), -1))
         bar.addView(systemTray, FrameLayout.LayoutParams(-2, -1, Gravity.END or Gravity.CENTER_VERTICAL))
-        val screenWidthDp = resources.displayMetrics.widthPixels / resources.displayMetrics.density
-        val taskbarMargin = ((screenWidthDp - 632f) / 2f).toInt().coerceIn(4, 120)
-        root.addView(bar, FrameLayout.LayoutParams(-1, dp(64), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
-            leftMargin = dp(taskbarMargin); rightMargin = dp(taskbarMargin); bottomMargin = dp(14)
-        })
+        root.addView(bar, FrameLayout.LayoutParams(-1, dp(58), Gravity.BOTTOM))
     }
 
     private fun resizePanelsForDisplay() {
@@ -758,10 +759,30 @@ class MainActivity : Activity() {
     }
 
     private fun taskButton(symbol: String, description: String, action: () -> Unit) = TextView(this).apply {
-        text = symbol; textSize = 22f; gravity = Gravity.CENTER; setTextColor(0xFF60CDFF.toInt())
-        background = rounded(0xFF303B50.toInt(), 13); contentDescription = description
-        isFocusable = true; isClickable = true; setOnClickListener { action() }
-        setOnFocusChangeListener { v, f -> v.background = rounded(if (f) 0xFF405875.toInt() else 0xFF303B50.toInt(), 13) }
+        val iconRes = when (symbol) {
+            "⊞" -> R.drawable.ic_task_start
+            "▦" -> R.drawable.ic_task_search
+            "⚙" -> R.drawable.ic_task_settings
+            "◉" -> R.drawable.ic_task_notifications
+            "⌁" -> R.drawable.ic_task_network
+            else -> 0
+        }
+        text = if (iconRes == 0) symbol else ""
+        textSize = 20f
+        gravity = Gravity.CENTER
+        setTextColor(0xFFF3F3F3.toInt())
+        if (iconRes != 0) {
+            setCompoundDrawablesWithIntrinsicBounds(0, iconRes, 0, 0)
+            compoundDrawablePadding = 0
+        }
+        background = null
+        contentDescription = description
+        isFocusable = true
+        isClickable = true
+        setOnClickListener { action() }
+        setOnFocusChangeListener { v, focused ->
+            v.background = if (focused) rounded(0xFF383838.toInt(), 7) else null
+        }
     }
 
     private fun launchApp(pkg: String) {
