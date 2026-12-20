@@ -40,7 +40,7 @@ import java.util.Locale
 class MainActivity : Activity() {
     private lateinit var root: FrameLayout
     private lateinit var appGrid: GridLayout
-    private lateinit var desktopWidgets: LinearLayout
+    private lateinit var desktopWidgets: FrameLayout
     private lateinit var startPanel: LinearLayout
     private lateinit var startContent: LinearLayout
     private lateinit var startScroll: ScrollView
@@ -69,6 +69,8 @@ class MainActivity : Activity() {
     private val pinned = linkedSetOf<String>()
     private val recent = linkedSetOf<String>()
     private var activePanel = 0 // 0 closed, 1 Start, 2 Quick Settings, 3 Notification Center
+    private var movingDesktopWidgetId: String? = null
+    private var movingDesktopWidgetOriginal = Pair(0, 0)
     private var panelAnimationGeneration = 0
     private var wallpaper = 0
     private var defaultWallpaperBitmap: android.graphics.Bitmap? = null
@@ -190,9 +192,10 @@ class MainActivity : Activity() {
         }
         content.addView(appGrid, LinearLayout.LayoutParams(dp(206), -1))
         root.addView(content, FrameLayout.LayoutParams(dp(230), -1, Gravity.TOP or Gravity.START))
-        desktopWidgets = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.TOP or Gravity.END; setPadding(dp(8), dp(18), dp(18), dp(8)) }
-        root.addView(desktopWidgets, FrameLayout.LayoutParams(dp(420), -2, Gravity.TOP or Gravity.END))
+        desktopWidgets = FrameLayout(this)
+        root.addView(desktopWidgets, FrameLayout.LayoutParams(-1, -1))
         renderDesktopWidgets()
+        root.post { renderDesktopWidgets() }
         buildTaskbar()
         buildStartPanel()
         buildQuickPanel()
@@ -954,6 +957,54 @@ class MainActivity : Activity() {
         renderDesktopWidgets()
     }
 
+    private fun startMovingDesktopWidget(id: String, frame: View) {
+        val lp = frame.layoutParams as? FrameLayout.LayoutParams ?: return
+        movingDesktopWidgetOriginal = Pair(lp.leftMargin, lp.topMargin)
+        movingDesktopWidgetId = id
+        frame.requestFocus()
+        frame.alpha = 1f
+        frame.background = rounded(0xCC315B82.toInt(), 12)
+        frame.contentDescription = "Mode pindahkan $id. Gunakan tombol arah untuk menggeser, OK menyimpan, Back membatalkan."
+        Toast.makeText(this, "Mode pindahkan: arah = geser, OK = simpan, Back = batal", Toast.LENGTH_LONG).show()
+    }
+
+    private fun moveFocusedDesktopWidget(dx: Int, dy: Int) {
+        val id = movingDesktopWidgetId ?: return
+        val frame = (0 until desktopWidgets.childCount).map { desktopWidgets.getChildAt(it) }
+            .firstOrNull { it.tag == "widget-frame:$id" } ?: return
+        val lp = frame.layoutParams as? FrameLayout.LayoutParams ?: return
+        val maxX = (desktopWidgets.width - frame.width - dp(8)).coerceAtLeast(0)
+        val maxY = (desktopWidgets.height - frame.height - dp(76)).coerceAtLeast(0)
+        lp.leftMargin = (lp.leftMargin + dp(dx)).coerceIn(0, maxX)
+        lp.topMargin = (lp.topMargin + dp(dy)).coerceIn(0, maxY)
+        frame.layoutParams = lp
+    }
+
+    private fun finishMovingDesktopWidget(save: Boolean) {
+        val id = movingDesktopWidgetId ?: return
+        val frame = (0 until desktopWidgets.childCount).map { desktopWidgets.getChildAt(it) }
+            .firstOrNull { it.tag == "widget-frame:$id" }
+        if (frame != null) {
+            val lp = frame.layoutParams as? FrameLayout.LayoutParams
+            if (save && lp != null) {
+                val density = resources.displayMetrics.density
+                prefs.edit().putInt("desktop_widget_x_$id", (lp.leftMargin / density).toInt())
+                    .putInt("desktop_widget_y_$id", (lp.topMargin / density).toInt()).apply()
+            } else {
+                lp?.let {
+                    it.leftMargin = movingDesktopWidgetOriginal.first
+                    it.topMargin = movingDesktopWidgetOriginal.second
+                    frame.layoutParams = it
+                }
+            }
+            frame.background = null
+            frame.contentDescription = "$id. Tekan OK untuk pengaturan; pilih Mode Pindahkan untuk menggeser."
+            frame.requestFocus()
+        }
+        movingDesktopWidgetId = null
+        Toast.makeText(this, if (save) "Posisi widget disimpan" else "Pemindahan dibatalkan", Toast.LENGTH_SHORT).show()
+    }
+
     private fun changeDesktopWidgetSize(id: String, delta: Int) {
         val key = "desktop_widget_size_$id"
         val size = (prefs.getInt(key, 1) + delta).coerceIn(0, 2)
@@ -972,6 +1023,7 @@ class MainActivity : Activity() {
             "Perbesar ukuran",
             "Ukuran saat ini: $sizeLabel",
             "Buka Pengaturan Cepat",
+            "Mode Pindahkan (remote)",
             "Nonaktifkan widget"
         )
         AlertDialog.Builder(this).setTitle(DesktopWidgetCatalog.items.first { it.id == id }.label)
@@ -982,7 +1034,12 @@ class MainActivity : Activity() {
                     2 -> changeDesktopWidgetSize(id, -1)
                     3 -> changeDesktopWidgetSize(id, 1)
                     5 -> togglePanel(2)
-                    6 -> saveDesktopWidgetOrder(order.filterNot { it == id }).also { renderDesktopWidgets() }
+                    6 -> {
+                        val frame = (0 until desktopWidgets.childCount).map { desktopWidgets.getChildAt(it) }
+                            .firstOrNull { it.tag == "widget-frame:$id" }
+                        if (frame != null) startMovingDesktopWidget(id, frame)
+                    }
+                    7 -> saveDesktopWidgetOrder(order.filterNot { it == id }).also { renderDesktopWidgets() }
                 }
             }.show()
     }
@@ -1087,19 +1144,19 @@ class MainActivity : Activity() {
     private fun renderDesktopWidgets() {
         if (!::desktopWidgets.isInitialized) return
         desktopWidgets.removeAllViews()
-        selectedDesktopWidgets().forEach { id ->
+        selectedDesktopWidgets().forEachIndexed { index, id ->
             val widgetSize = prefs.getInt("desktop_widget_size_$id", 1).coerceIn(0, 2)
             val savedWidth = prefs.getInt("desktop_widget_width_$id", 266).coerceIn(180, 390)
             val savedHeight = prefs.getInt("desktop_widget_height_$id", when (widgetSize) { 0 -> 76; 2 -> 132; else -> 104 }).coerceIn(76, 300)
-            val frame = FrameLayout(this)
+            val frame = FrameLayout(this).apply { tag = "widget-frame:$id"; isFocusable = true }
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(14), dp(11), dp(14), dp(11))
                 background = panelSurface(0xD92A3039.toInt(), 12)
                 isFocusable = true
                 isClickable = true
-                contentDescription = "$id, ukuran ${arrayOf("kecil", "sedang", "besar")[widgetSize]}. Tekan untuk mengatur; tekan lama lalu geser untuk memindahkan."
-                setOnClickListener { showDesktopWidgetActions(id) }
+                contentDescription = "$id, ukuran ${arrayOf("kecil", "sedang", "besar")[widgetSize]}. Tekan untuk pengaturan widget."
+                setOnClickListener { if (movingDesktopWidgetId == null) showDesktopWidgetActions(id) }
                 setOnLongClickListener {
                     val clip = android.content.ClipData.newPlainText("desktop-widget", id)
                     @Suppress("DEPRECATION")
@@ -1197,8 +1254,8 @@ class MainActivity : Activity() {
                             val maxWidth = ((root.width / density) * 0.48f).toInt().coerceAtLeast(180).coerceAtMost(390)
                             val width = (start[2].toInt() + dx).coerceIn(180, maxWidth)
                             val height = (start[3].toInt() + dy).coerceIn(76, 300)
-                            frame.layoutParams = (frame.layoutParams as? LinearLayout.LayoutParams
-                                ?: LinearLayout.LayoutParams(dp(width), dp(height))).apply {
+                            frame.layoutParams = (frame.layoutParams as? FrameLayout.LayoutParams
+                                ?: FrameLayout.LayoutParams(dp(width), dp(height))).apply {
                                 this.width = dp(width)
                                 this.height = dp(height)
                             }
@@ -1216,7 +1273,7 @@ class MainActivity : Activity() {
                                 val height = (start[3].toInt() + dy).coerceIn(76, 300)
                                 prefs.edit().putInt("desktop_widget_width_$id", width)
                                     .putInt("desktop_widget_height_$id", height).apply()
-                                frame.layoutParams = (frame.layoutParams as LinearLayout.LayoutParams).apply {
+                                frame.layoutParams = (frame.layoutParams as FrameLayout.LayoutParams).apply {
                                     this.width = dp(width)
                                     this.height = dp(height)
                                 }
@@ -1232,9 +1289,14 @@ class MainActivity : Activity() {
                 rightMargin = dp(3)
                 bottomMargin = dp(3)
             })
-            desktopWidgets.addView(frame, LinearLayout.LayoutParams(dp(savedWidth), dp(savedHeight)).apply {
-                gravity = Gravity.END
-                bottomMargin = dp(8)
+            val density = resources.displayMetrics.density
+            val defaultX = ((desktopWidgets.width / density).toInt() - savedWidth - 24).coerceAtLeast(250)
+            val savedX = prefs.getInt("desktop_widget_x_$id", defaultX).coerceAtLeast(0)
+            val savedY = prefs.getInt("desktop_widget_y_$id", 24 + index * (savedHeight + 12)).coerceAtLeast(0)
+            desktopWidgets.addView(frame, FrameLayout.LayoutParams(dp(savedWidth), dp(savedHeight)).apply {
+                gravity = Gravity.TOP or Gravity.START
+                leftMargin = dp(savedX)
+                topMargin = dp(savedY)
             })
         }
     }
@@ -1799,6 +1861,20 @@ class MainActivity : Activity() {
     @Deprecated("Dipertahankan untuk kompatibilitas Android 6")
     override fun onBackPressed() {
         if (activePanel != 0) closePanels() else root.requestFocus()
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN && movingDesktopWidgetId != null) {
+            when (event.keyCode) {
+                KeyEvent.KEYCODE_DPAD_LEFT -> { moveFocusedDesktopWidget(-12, 0); return true }
+                KeyEvent.KEYCODE_DPAD_RIGHT -> { moveFocusedDesktopWidget(12, 0); return true }
+                KeyEvent.KEYCODE_DPAD_UP -> { moveFocusedDesktopWidget(0, -12); return true }
+                KeyEvent.KEYCODE_DPAD_DOWN -> { moveFocusedDesktopWidget(0, 12); return true }
+                KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> { finishMovingDesktopWidget(true); return true }
+                KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE -> { finishMovingDesktopWidget(false); return true }
+            }
+        }
+        return super.dispatchKeyEvent(event)
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
