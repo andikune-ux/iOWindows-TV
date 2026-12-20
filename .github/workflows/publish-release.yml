@@ -5,6 +5,7 @@ on:
     workflows: ["iOWindows TV CI"]
     types: [completed]
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   actions: read
@@ -17,64 +18,84 @@ concurrency:
 jobs:
   publish:
     name: Publikasikan APK Release tervalidasi
-    if: github.event.workflow_run.conclusion == 'success'
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
-      - name: Periksa artifact release bertanda tangan
-        id: artifact
+      - name: Pilih hasil CI sukses untuk commit main terbaru
+        id: source
         env:
           GH_TOKEN: ${{ github.token }}
-          REPOSITORY: ${{ github.repository }}
-          RUN_ID: ${{ github.event.workflow_run.id }}
-        run: |
-          set -euo pipefail
-          COUNT="$(gh api "repos/$REPOSITORY/actions/runs/$RUN_ID/artifacts" --jq '[.artifacts[] | select(.name == "iowindows-tv-release-signed" and .expired == false)] | length')"
-          if [ "$COUNT" -gt 0 ]; then
-            echo "available=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "available=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Release belum dipublikasikan karena signing key permanen belum dikonfigurasi."
-          fi
-
-      - name: Checkout commit yang lolos validasi
-        if: steps.artifact.outputs.available == 'true'
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.workflow_run.head_sha }}
-
-      - name: Unduh APK release bertanda tangan
-        if: steps.artifact.outputs.available == 'true'
-        uses: actions/download-artifact@v4
-        with:
-          github-token: ${{ github.token }}
-          repository: ${{ github.repository }}
-          run-id: ${{ github.event.workflow_run.id }}
-          name: iowindows-tv-release-signed
-          path: release-assets
-
-      - name: Buat GitHub Release
-        if: steps.artifact.outputs.available == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
-          RUN_NUMBER: ${{ github.event.workflow_run.run_number }}
           REPOSITORY: ${{ github.repository }}
         shell: bash
         run: |
           set -euo pipefail
-          CURRENT_MAIN_SHA="$(git ls-remote origin refs/heads/main | cut -f1)"
-          if [ "$CURRENT_MAIN_SHA" != "$HEAD_SHA" ]; then
-            echo "Commit yang tervalidasi bukan main terbaru; publikasi dilewati."
+          CURRENT_MAIN_SHA="$(gh api "repos/$REPOSITORY/git/ref/heads/main" --jq '.object.sha')"
+          RUNS_JSON="$(gh api "repos/$REPOSITORY/actions/workflows/ci.yml/runs?branch=main&status=success&per_page=50")"
+          SOURCE_RUN_ID="$(jq -r --arg sha "$CURRENT_MAIN_SHA" '[.workflow_runs[] | select(.head_sha == $sha and .conclusion == "success")] | first | .id // empty' <<< "$RUNS_JSON")"
+          if [ -z "$SOURCE_RUN_ID" ]; then
+            echo "::notice::CI untuk commit main terbaru belum selesai atau belum sukses. Publikasi menunggu event CI berikutnya."
+            echo "available=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
+
+          SOURCE_RUN="$(jq -c --argjson id "$SOURCE_RUN_ID" '.workflow_runs[] | select(.id == $id)' <<< "$RUNS_JSON")"
+          SOURCE_RUN_NUMBER="$(jq -r '.run_number' <<< "$SOURCE_RUN")"
+          SOURCE_SHA="$(jq -r '.head_sha' <<< "$SOURCE_RUN")"
+          ARTIFACT_COUNT="$(gh api "repos/$REPOSITORY/actions/runs/$SOURCE_RUN_ID/artifacts" --jq '[.artifacts[] | select(.name == "iowindows-tv-release-signed" and .expired == false)] | length')"
+          if [ "$ARTIFACT_COUNT" -eq 0 ]; then
+            echo "::notice::APK release bertanda tangan tidak tersedia. Periksa empat secret signing permanen."
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo "available=true" >> "$GITHUB_OUTPUT"
+          echo "run_id=$SOURCE_RUN_ID" >> "$GITHUB_OUTPUT"
+          echo "run_number=$SOURCE_RUN_NUMBER" >> "$GITHUB_OUTPUT"
+          echo "head_sha=$SOURCE_SHA" >> "$GITHUB_OUTPUT"
+          echo "commit=$SOURCE_SHA, CI run #$SOURCE_RUN_NUMBER dipilih untuk publikasi."
+
+      - name: Checkout commit yang lolos validasi
+        if: steps.source.outputs.available == 'true'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.source.outputs.head_sha }}
+
+      - name: Unduh APK dari CI terbaru
+        if: steps.source.outputs.available == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: ${{ steps.source.outputs.run_id }}
+          name: iowindows-tv-release-signed
+          path: release-assets
+
+      - name: Terbitkan Release terbaru
+        if: steps.source.outputs.available == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ steps.source.outputs.head_sha }}
+          RUN_NUMBER: ${{ steps.source.outputs.run_number }}
+          REPOSITORY: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          CURRENT_MAIN_SHA="$(gh api "repos/$REPOSITORY/git/ref/heads/main" --jq '.object.sha')"
+          if [ "$CURRENT_MAIN_SHA" != "$HEAD_SHA" ]; then
+            echo "::notice::main berubah selama proses publikasi; APK lama tidak diterbitkan."
+            exit 0
+          fi
+
           VERSION="$(grep -E 'versionName[[:space:]]*=' app/build.gradle.kts | head -n1 | cut -d '"' -f2)"
+          test -n "$VERSION"
           TAG="v${VERSION}-build.${RUN_NUMBER}"
           mapfile -d '' APKS < <(find release-assets -type f -name '*.apk' -print0 | sort -z)
           test "${#APKS[@]}" -gt 0
           : > release-assets/SHA256SUMS.txt
           for APK in "${APKS[@]}"; do sha256sum "$APK" >> release-assets/SHA256SUMS.txt; done
+
           TITLE="iOWindows TV ${VERSION} (Build #${RUN_NUMBER})"
-          NOTES="APK release iOWindows TV yang lolos Unit Test, Build, Android Lint, dan verifikasi tanda tangan. Commit: ${HEAD_SHA}."
+          NOTES="APK release iOWindows TV dari CI terbaru yang lolos Unit Test, Build, Android Lint, dan verifikasi tanda tangan. Commit: ${HEAD_SHA}."
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "${APKS[@]}" release-assets/SHA256SUMS.txt --clobber
             gh release edit "$TAG" --title "$TITLE" --notes "$NOTES" --latest
