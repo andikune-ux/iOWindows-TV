@@ -1299,7 +1299,7 @@ class MainActivity : Activity() {
                 if (id == "clock") tag = "clock-widget-value"
                 textSize = when (widgetSize) { 0 -> 9f; 2 -> 13f; else -> 11f }
                 setTextColor(0xFFD8DEE8.toInt())
-                maxLines = if (widgetSize == 0) 1 else 3
+                maxLines = if (id == "clock" && prefs.getInt("desktop_widget_clock_template", 0) != 0) 3 else if (widgetSize == 0) 1 else 3
                 setPadding(0, dp(6), 0, 0)
             })
             frame.addView(card, FrameLayout.LayoutParams(-1, -1))
