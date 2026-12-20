@@ -22,18 +22,17 @@ class LauncherNotificationListener : NotificationListenerService() {
             }
         }
 
-        fun dismissAllNotifications() {
-            val service = connectedService ?: return
-            service.activeNotifications?.forEach { sbn ->
-                runCatching { service.cancelNotification(sbn.key) }
-            }
-        }
     }
 
     override fun onListenerConnected() {
         super.onListenerConnected()
         connectedService = this
         activeNotifications?.forEach { storeNotification(it) }
+    }
+
+    override fun onListenerDisconnected() {
+        if (connectedService === this) connectedService = null
+        super.onListenerDisconnected()
     }
 
     override fun onDestroy() {
@@ -43,23 +42,6 @@ class LauncherNotificationListener : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         sbn?.let { storeNotification(it) }
-    }
-
-    override fun onNotificationRemoved(
-        sbn: StatusBarNotification?,
-        rankingMap: RankingMap?,
-        reason: Int
-    ) {
-        val key = sbn?.key ?: return
-        val prefs = getSharedPreferences("launcher_notifications", MODE_PRIVATE)
-        val old = readItems(prefs.getString("items", "[]"))
-        val next = JSONArray()
-        for (index in 0 until old.length()) {
-            val item = old.optJSONObject(index)
-            // Keep legacy string entries until the user clears notification history.
-            if (item == null || item.optString("key") != key) next.put(old.get(index))
-        }
-        prefs.edit().putString("items", next.toString()).apply()
     }
 
     private fun storeNotification(sbn: StatusBarNotification) {
