@@ -155,7 +155,7 @@ class MainActivity : Activity() {
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR, wallpaperColors[wallpaper])
         }
         // Desktop Windows: pintasan tersusun di sisi kiri, tanpa header aplikasi.
-        content = LinearLayout(this).apply {
+        val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.TOP or Gravity.START
             setPadding(dp(20), dp(18), dp(8), dp(70))
