@@ -94,6 +94,7 @@ internal class WindowsFileManager(private val activity: MainActivity) {
     }
 
     private fun show() {
+        dialog?.dismiss()
         val panel = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(activity.dp(12), activity.dp(8), activity.dp(12), activity.dp(10))
@@ -130,7 +131,11 @@ internal class WindowsFileManager(private val activity: MainActivity) {
     }
 
     private fun switchToComputer() {
-        val granted = tree ?: return
+        val granted = usableTree() ?: run {
+            toast("Izin penyimpanan tidak tersedia. Pilih folder kembali.")
+            askForFolder()
+            return
+        }
         trashMode = false
         parents.clear()
         currentId = DocumentsContract.getTreeDocumentId(granted)
@@ -268,7 +273,7 @@ internal class WindowsFileManager(private val activity: MainActivity) {
             .setPositiveButton("Buat") { _, _ ->
                 val name = input.text.toString().trim()
                 val parent = docUri(currentId)
-                val result = if (name.isNotBlank()) parent?.let { runCatching {
+                val result = if (WindowsFileManagerRules.isValidName(name)) parent?.let { runCatching {
                     DocumentsContract.createDocument(resolver, it, DocumentsContract.Document.MIME_TYPE_DIR, name)
                 }.getOrNull() } else null
                 if (result == null) toast("Folder tidak dapat dibuat.") else render()
@@ -280,7 +285,7 @@ internal class WindowsFileManager(private val activity: MainActivity) {
         AlertDialog.Builder(activity).setTitle("Ganti nama").setView(input)
             .setPositiveButton("Simpan") { _, _ ->
                 val name = input.text.toString().trim()
-                if (name.isNotBlank() && name != entry.name) {
+                if (WindowsFileManagerRules.isValidName(name) && name != entry.name) {
                     val result = docUri(entry.id)?.let { runCatching { DocumentsContract.renameDocument(resolver, it, name) }.getOrNull() }
                     if (result == null) toast("Nama tidak dapat diubah.") else render()
                 }
@@ -313,7 +318,9 @@ internal class WindowsFileManager(private val activity: MainActivity) {
 
     private fun restore(entry: Entry) {
         val info = trashInfo(entry.id)
-        val rootId = runCatching { DocumentsContract.getTreeDocumentId(tree!!) }.getOrDefault("")
+        val rootId = usableTree()?.let {
+            runCatching { DocumentsContract.getTreeDocumentId(it) }.getOrDefault("")
+        }.orEmpty()
         val destinationId = info?.parent?.takeIf { docUri(it) != null } ?: rootId
         val source = docUri(entry.id) ?: return
         val sourceParent = docUri(currentId) ?: return
@@ -361,7 +368,11 @@ internal class WindowsFileManager(private val activity: MainActivity) {
     private fun storageOptions() {
         AlertDialog.Builder(activity).setTitle("Penyimpanan")
             .setItems(arrayOf("Pilih folder penyimpanan", "Buka This PC", "Buka Recycle Bin")) { _, which ->
-                when (which) { 0 -> activity.requestStorageFolder(); 1 -> openComputer(); 2 -> openRecycleBin() }
+                when (which) {
+                    0 -> activity.requestStorageFolder()
+                    1 -> switchToComputer()
+                    2 -> switchToTrash()
+                }
             }.show()
     }
 
