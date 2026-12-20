@@ -491,10 +491,15 @@ class MainActivity : Activity() {
             }, LinearLayout.LayoutParams(0, dp(32), 1f))
             addView(TextView(this@MainActivity).apply {
                 text = "Semua aplikasi  ›"; textSize = 11f; setTextColor(0xFFE4E4E4.toInt())
-                gravity = Gravity.CENTER; setPadding(dp(10), 0, dp(10), 0); isFocusable = true
+                gravity = Gravity.CENTER; setPadding(dp(10), 0, dp(10), 0)
+                isFocusable = true; isClickable = true
+                background = rounded(0x003A3D42, 6)
                 setOnClickListener {
                     search.setText("")
                     startScroll.post { startScroll.smoothScrollTo(0, startContent.height) }
+                }
+                setOnFocusChangeListener { view, focused ->
+                    view.background = if (focused) focusSurface(0xFF45494F.toInt(), 6) else rounded(0x003A3D42, 6)
                 }
             }, LinearLayout.LayoutParams(-2, dp(30)))
         }
@@ -890,7 +895,7 @@ class MainActivity : Activity() {
             setOnClickListener { launchApp(app.pkg) }
             setOnLongClickListener { showAppActions(app); true }
             setOnFocusChangeListener { v, f ->
-                v.background = rounded(if (f) 0xFF505050.toInt() else 0x00404040, 5)
+                v.background = if (f) focusSurface(0xFF45494F.toInt(), 5) else rounded(0x00404040, 5)
                 v.scaleX = if (f) 1.045f else 1f; v.scaleY = if (f) 1.045f else 1f
             }
         }
@@ -1331,7 +1336,8 @@ class MainActivity : Activity() {
                     openNotificationApp(entry.packageName)
                 }
                 setOnFocusChangeListener { view, focused ->
-                    view.background = rounded(if (focused) 0xFF51565E.toInt() else 0xB83B3D42.toInt(), 8)
+                    view.background = if (focused) focusSurface(0xFF51565E.toInt(), 8)
+                        else rounded(0xB83B3D42.toInt(), 8)
                 }
             }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(5) })
         }
