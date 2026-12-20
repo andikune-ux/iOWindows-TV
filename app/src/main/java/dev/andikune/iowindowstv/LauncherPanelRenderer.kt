@@ -276,7 +276,7 @@ import java.util.Locale
     }
 
     internal fun MainActivity.updateNotificationDate() {
-        if (!this::notificationDate.isInitialized || !this::notificationYear.isInitialized) return
+        if (!isNotificationDateReady() || !isNotificationYearReady()) return
         val now = Date()
         notificationDate.text = SimpleDateFormat("EEEE, d MMMM", Locale("id", "ID")).format(now)
         notificationYear.text = SimpleDateFormat("yyyy", Locale("id", "ID")).format(now)
@@ -329,7 +329,7 @@ import java.util.Locale
     }
 
     internal fun MainActivity.renderCalendarMonth() {
-        if (!this::calendarMonthTitle.isInitialized || !this::calendarGrid.isInitialized) return
+        if (!isCalendarMonthTitleReady() || !isCalendarGridReady()) return
         val today = Calendar.getInstance()
         val month = Calendar.getInstance().apply {
             set(Calendar.DAY_OF_MONTH, 1)
@@ -390,7 +390,7 @@ import java.util.Locale
     }
 
     internal fun MainActivity.renderStart(query: String) {
-        if (!this::startContent.isInitialized) return
+        if (!isStartContentReady()) return
         startContent.removeAllViews()
         val found = LauncherAppCatalog.matching(apps, query)
         if (query.isBlank()) {
@@ -504,9 +504,9 @@ import java.util.Locale
         when (activePanel) {
             1 -> { search.setText(""); renderStart(""); search.requestFocus() }
             2 -> {
-                if (this::quickWifiStatus.isInitialized) updateQuickWifiStatus()
+                if (isQuickWifiStatusReady()) updateQuickWifiStatus()
                 ensureBluetoothPermission()
-                if (this::quickBluetoothStatus.isInitialized) updateQuickBluetoothStatus()
+                if (isQuickBluetoothStatusReady()) updateQuickBluetoothStatus()
                 updateQuickBatteryStatus()
                 (quickPanel.getChildAt(1) as? ViewGroup)?.getChildAt(0)?.requestFocus()
             }
@@ -540,9 +540,9 @@ import java.util.Locale
         activePanel = 0
         handler.removeCallbacks(notificationRefreshTask)
         val visiblePanels = listOfNotNull(
-            if (this::startPanel.isInitialized && startPanel.visibility == View.VISIBLE) startPanel else null,
-            if (this::quickPanel.isInitialized && quickPanel.visibility == View.VISIBLE) quickPanel else null,
-            if (this::notificationPanel.isInitialized && notificationPanel.visibility == View.VISIBLE) notificationPanel else null
+            if (isStartPanelReady() && startPanel.visibility == View.VISIBLE) startPanel else null,
+            if (isQuickPanelReady() && quickPanel.visibility == View.VISIBLE) quickPanel else null,
+            if (isNotificationPanelReady() && notificationPanel.visibility == View.VISIBLE) notificationPanel else null
         )
         if (visiblePanels.isEmpty()) {
             root.requestFocus()
@@ -565,5 +565,3 @@ import java.util.Locale
                 .start()
         }
     }
-
-    @Deprecated("Dipertahankan untuk kompatibilitas Android 6")

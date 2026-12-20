@@ -90,6 +90,8 @@ class MainActivity : Activity() {
     internal var uiScale = 1f
     private var customWallpaperUri: Uri? = null
     private val wallpaperPickerRequest = 4102
+    private val windowsFileManager by lazy { WindowsFileManager(this) }
+    internal companion object { const val REQUEST_STORAGE_TREE = 4104 }
     private val wallpaperLabels = arrayOf("Windows 11 Bloom")
     internal val notificationRefreshTask = object : Runnable {
         override fun run() {
@@ -569,6 +571,8 @@ class MainActivity : Activity() {
     private fun renderHome() {
         appGrid.columnCount = 2
         appGrid.removeAllViews()
+        appGrid.addView(desktopSystemTile("This PC", R.drawable.ic_desktop_this_pc) { openMyComputer() })
+        appGrid.addView(desktopSystemTile("Recycle Bin", R.drawable.ic_desktop_recycle_bin) { openRecycleBin() })
         val favorites = pinned.mapNotNull { pkg -> apps.firstOrNull { it.pkg == pkg } }
         val shown = (if (favorites.isEmpty()) apps else favorites).take(18)
         shown.forEach { appGrid.addView(desktopAppTile(it)) }
@@ -577,6 +581,53 @@ class MainActivity : Activity() {
             textSize = scaledSp(10f)
             setTextColor(Color.WHITE)
         })
+    }
+
+    private fun desktopSystemTile(label: String, iconRes: Int, action: () -> Unit): View =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            isFocusable = true
+            isClickable = true
+            contentDescription = label
+            setPadding(dp(3), dp(5), dp(3), dp(5))
+            setOnClickListener { action() }
+            setOnFocusChangeListener { view, focused ->
+                view.background = if (focused) rounded(0x554A90C2, 3) else null
+                view.scaleX = if (focused) 1.04f else 1f
+                view.scaleY = if (focused) 1.04f else 1f
+            }
+            addView(ImageView(this@MainActivity).apply {
+                setImageResource(iconRes)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+            }, LinearLayout.LayoutParams(dp(42), dp(42)))
+            addView(TextView(this@MainActivity).apply {
+                text = label
+                textSize = scaledSp(9f)
+                maxLines = 2
+                gravity = Gravity.CENTER
+                setTextColor(Color.WHITE)
+                setShadowLayer(2f, 1f, 1f, Color.BLACK)
+                setPadding(0, dp(3), 0, 0)
+            }, LinearLayout.LayoutParams(dp(88), dp(30)))
+            layoutParams = GridLayout.LayoutParams().apply {
+                width = dp(96); height = dp(88)
+                setMargins(dp(1), dp(1), dp(1), dp(1))
+            }
+        }
+
+    internal fun openMyComputer() = windowsFileManager.openComputer()
+    internal fun openRecycleBin() = windowsFileManager.openRecycleBin()
+
+    internal fun requestStorageFolder() {
+        try {
+            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                    Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+            }, REQUEST_STORAGE_TREE)
+        } catch (_: Exception) {
+            Toast.makeText(this, "Pemilih folder Android tidak tersedia.", Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun desktopAppTile(app: LauncherAppEntry): View {
@@ -1129,6 +1180,15 @@ class MainActivity : Activity() {
     @Deprecated("Dipertahankan untuk kompatibilitas Android 6")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_STORAGE_TREE) {
+            if (resultCode == RESULT_OK) {
+                val uri = data?.data ?: return
+                val flags = data.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                runCatching { contentResolver.takePersistableUriPermission(uri, flags) }
+                windowsFileManager.onStorageTreeSelected(uri)
+            }
+            return
+        }
         if (requestCode != wallpaperPickerRequest || resultCode != RESULT_OK) return
         val uri = data?.data ?: return
         try {
