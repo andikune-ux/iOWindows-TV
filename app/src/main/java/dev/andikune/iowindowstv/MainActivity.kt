@@ -540,7 +540,7 @@ class MainActivity : Activity() {
                 isFocusable = true; isClickable = true
                 setOnClickListener { if (label == "Bluetooth") handleBluetoothTileClick(action) else openSystemAction(action) }
                 setOnFocusChangeListener { v, focused ->
-                    v.background = rounded(if (focused) 0xFF626262.toInt() else if (label == "Wi-Fi" && wifiIsConnected() || label == "Bluetooth" && bluetoothIsEnabled()) 0xFF0067C0.toInt() else if (selected) 0xFF0067C0.toInt() else 0xFF4A4A4A.toInt(), 5)
+                    v.background = rounded(if (focused) 0xFF626262.toInt() else if (label == "Wi-Fi" && wifiIsConnected() || label == "Bluetooth" && bluetoothConnectionLabel() == "Bluetooth aktif") 0xFF0067C0.toInt() else if (selected) 0xFF0067C0.toInt() else 0xFF4A4A4A.toInt(), 5)
                 }
             }
             cell.addView(ImageView(this).apply {
