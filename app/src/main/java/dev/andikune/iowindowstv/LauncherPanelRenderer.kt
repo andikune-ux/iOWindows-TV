@@ -191,6 +191,36 @@ import java.util.Locale
         quickTile("Aksesibilitas", "Kontrol dan akses", Settings.ACTION_ACCESSIBILITY_SETTINGS, R.drawable.ic_quick_accessibility)
         quickTile("Aplikasi", "Kelola aplikasi", Settings.ACTION_APPLICATION_SETTINGS, R.drawable.ic_quick_apps)
         quickPanel.addView(quickTiles, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+
+        // Kontrol volume langsung seperti slider pada Quick Settings Windows 11.
+        val audioManager = getSystemService(AUDIO_SERVICE) as AudioManager
+        val volumeRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(8), dp(2), dp(8), dp(2))
+            addView(TextView(this@buildQuickPanel).apply {
+                text = "Volume"
+                textSize = scaledSp(11f)
+                setTextColor(Color.WHITE)
+                minWidth = dp(58)
+            })
+            addView(SeekBar(this@buildQuickPanel).apply {
+                max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+                progress = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).coerceIn(0, max)
+                contentDescription = "Atur volume media"
+                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
+                        if (fromUser) audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, progress, 0)
+                    }
+                    override fun onStartTrackingTouch(seekBar: SeekBar) = Unit
+                    override fun onStopTrackingTouch(seekBar: SeekBar) = Unit
+                })
+            }, LinearLayout.LayoutParams(0, dp(34), 1f))
+            addView(taskButton("♫", "Buka pengaturan suara") {
+                openSystemAction(Settings.ACTION_SOUND_SETTINGS)
+            }, LinearLayout.LayoutParams(dp(34), dp(34)))
+        }
+        quickPanel.addView(volumeRow, LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(4) })
         quickPanel.addView(TextView(this).apply {
             text = "▰  " + batteryStatusLabel() + "   ›"
             textSize = scaledSp(10f)
