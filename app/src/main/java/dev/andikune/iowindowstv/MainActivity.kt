@@ -96,9 +96,39 @@ class MainActivity : Activity() {
     private val clockTask = object : Runnable {
         override fun run() {
             if (::clock.isInitialized) clock.text = SimpleDateFormat("HH:mm\ndd MMM", Locale.getDefault()).format(Date())
-            if (::desktopWidgets.isInitialized) renderDesktopWidgets()
+            updateDesktopClockWidgets()
             updateNotificationDate()
-            handler.postDelayed(this, 30_000L)
+            handler.postDelayed(this, 1_000L)
+        }
+    }
+
+    private fun clockWidgetText(template: Int, date: Date = Date()): String {
+        val locale = Locale("id", "ID")
+        val dateLong = SimpleDateFormat("EEEE, d MMMM yyyy", locale).format(date)
+        val dateShort = SimpleDateFormat("EEE, d MMM yyyy", locale).format(date)
+        val time24 = SimpleDateFormat("HH:mm:ss", locale).format(date)
+        val timeShort = SimpleDateFormat("HH:mm", locale).format(date)
+        return when (template.coerceIn(0, 5)) {
+            0 -> timeShort
+            1 -> "$dateLong\\n$time24"
+            2 -> "$dateLong\\n$timeShort"
+            3 -> "$time24\\n$dateLong"
+            4 -> "$dateShort · $timeShort"
+            else -> SimpleDateFormat("hh:mm:ss a", locale).format(date) + "\\n" + dateLong
+        }
+    }
+
+    private fun updateDesktopClockWidgets() {
+        if (!::desktopWidgets.isInitialized) return
+        for (index in 0 until desktopWidgets.childCount) {
+            val frame = desktopWidgets.getChildAt(index) as? FrameLayout ?: continue
+            val card = frame.getChildAt(0) as? LinearLayout ?: continue
+            for (childIndex in 0 until card.childCount) {
+                val row = card.getChildAt(childIndex) as? TextView ?: continue
+                if (row.tag == "clock-widget-value") {
+                    row.text = clockWidgetText(prefs.getInt("desktop_widget_clock_template", 0))
+                }
+            }
         }
     }
 
@@ -997,6 +1027,27 @@ class MainActivity : Activity() {
         Toast.makeText(this, if (save) "Posisi widget disimpan" else "Pemindahan dibatalkan", Toast.LENGTH_SHORT).show()
     }
 
+    private fun showClockWidgetTemplates() {
+        val templates = arrayOf(
+            "Digital ringkas — 13:54",
+            "Tanggal lengkap + detik — Minggu, 20 Desember 2026\\n13:54:23",
+            "Tanggal lengkap + jam — Minggu, 20 Desember 2026\\n13:54",
+            "Jam dengan detik di atas tanggal",
+            "Tanggal singkat + jam — Min, 20 Des 2026 · 13:54",
+            "Format 12 jam + tanggal"
+        )
+        val selected = prefs.getInt("desktop_widget_clock_template", 0).coerceIn(0, templates.lastIndex)
+        AlertDialog.Builder(this)
+            .setTitle("Template widget jam")
+            .setSingleChoiceItems(templates, selected) { dialog, which ->
+                prefs.edit().putInt("desktop_widget_clock_template", which).apply()
+                renderDesktopWidgets()
+                dialog.dismiss()
+            }
+            .setNegativeButton("Tutup", null)
+            .show()
+    }
+
     private fun changeDesktopWidgetSize(id: String, delta: Int) {
         val key = "desktop_widget_size_$id"
         val size = (prefs.getInt(key, 1) + delta).coerceIn(0, 2)
@@ -1014,9 +1065,10 @@ class MainActivity : Activity() {
             "Perkecil ukuran",
             "Perbesar ukuran",
             "Ukuran saat ini: $sizeLabel",
-            "Buka Pengaturan Cepat",
-            "Mode Pindahkan (remote)",
-            "Nonaktifkan widget"
+            if (id == "clock") "Pilih template jam" else "Buka Pengaturan Cepat",
+            if (id == "clock") "Buka Pengaturan Cepat" else "Mode Pindahkan (remote)",
+            if (id == "clock") "Mode Pindahkan (remote)" else "Nonaktifkan widget",
+            if (id == "clock") "Nonaktifkan widget" else ""
         )
         AlertDialog.Builder(this).setTitle(DesktopWidgetCatalog.items.first { it.id == id }.label)
             .setItems(actions) { _, which ->
@@ -1025,13 +1077,18 @@ class MainActivity : Activity() {
                     1 -> moveDesktopWidget(id, 1)
                     2 -> changeDesktopWidgetSize(id, -1)
                     3 -> changeDesktopWidgetSize(id, 1)
-                    5 -> togglePanel(2)
-                    6 -> {
+                    5 -> if (id == "clock") showClockWidgetTemplates() else togglePanel(2)
+                    6 -> if (id == "clock") togglePanel(2) else {
                         val frame = (0 until desktopWidgets.childCount).map { desktopWidgets.getChildAt(it) }
                             .firstOrNull { it.tag == "widget-frame:$id" }
                         if (frame != null) startMovingDesktopWidget(id, frame)
                     }
-                    7 -> saveDesktopWidgetOrder(order.filterNot { it == id }).also { renderDesktopWidgets() }
+                    7 -> if (id == "clock") {
+                        val frame = (0 until desktopWidgets.childCount).map { desktopWidgets.getChildAt(it) }
+                            .firstOrNull { it.tag == "widget-frame:$id" }
+                        if (frame != null) startMovingDesktopWidget(id, frame)
+                    } else saveDesktopWidgetOrder(order.filterNot { it == id }).also { renderDesktopWidgets() }
+                    8 -> saveDesktopWidgetOrder(order.filterNot { it == id }).also { renderDesktopWidgets() }
                 }
             }.show()
     }
@@ -1231,7 +1288,7 @@ class MainActivity : Activity() {
                 })
             })
             val detail = when (id) {
-                "clock" -> SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+                "clock" -> clockWidgetText(prefs.getInt("desktop_widget_clock_template", 0))
                 "calendar" -> SimpleDateFormat("EEEE, d MMMM yyyy", Locale.getDefault()).format(Date())
                 "device" -> "Android ${Build.VERSION.RELEASE} · API ${Build.VERSION.SDK_INT}\n${Build.MODEL}"
                 "settings" -> "Wi-Fi · Bluetooth · Tampilan · Suara"
@@ -1239,6 +1296,7 @@ class MainActivity : Activity() {
             }
             card.addView(TextView(this).apply {
                 text = detail
+                if (id == "clock") tag = "clock-widget-value"
                 textSize = when (widgetSize) { 0 -> 9f; 2 -> 13f; else -> 11f }
                 setTextColor(0xFFD8DEE8.toInt())
                 maxLines = if (widgetSize == 0) 1 else 3
