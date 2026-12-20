@@ -46,7 +46,7 @@ class LauncherNotificationListener : NotificationListenerService() {
         val display = listOf(appName, title, body).filter { it.isNotBlank() }.joinToString("\n")
         val prefs = getSharedPreferences("launcher_notifications", MODE_PRIVATE)
         val old = readItems(prefs.getString("items", "[]"))
-        val next = JSONArray().put(JSONObject().put("key", sbn.key).put("display", display))
+        val next = JSONArray().put(JSONObject().put("key", sbn.key).put("package", sbn.packageName).put("display", display))
         for (index in 0 until old.length()) {
             val item = old.optJSONObject(index)
             val oldKey = item?.optString("key").orEmpty()
