@@ -26,7 +26,7 @@ class LauncherNotificationListener : NotificationListenerService() {
             val service = connectedService ?: return false
             return try {
                 service.cancelAllNotifications()
-                service.getSharedPreferences("launcher_notifications", MODE_PRIVATE)
+                service.getSharedPreferences("launcher_notifications", android.content.Context.MODE_PRIVATE)
                     .edit().putString("items", "[]").apply()
                 true
             } catch (_: Exception) {
