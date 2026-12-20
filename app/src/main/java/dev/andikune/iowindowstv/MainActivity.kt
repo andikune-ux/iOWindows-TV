@@ -1075,6 +1075,8 @@ class MainActivity : Activity() {
             "⌁" -> "network"
             "♫" -> "speaker"
             "▰" -> "battery"
+            "⏻" -> "power"
+            "×" -> "close"
             else -> null
         }
         val fallbackRes = when (symbol) {
@@ -1084,6 +1086,7 @@ class MainActivity : Activity() {
             "◉" -> R.drawable.ic_task_notifications
             "⌁" -> R.drawable.ic_task_network
             "⏻" -> R.drawable.ic_task_power
+            "×" -> R.drawable.ic_task_close
             else -> 0
         }
         text = if (assetName == null) symbol else ""
