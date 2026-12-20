@@ -66,7 +66,7 @@ class MainActivity : Activity() {
         intArrayOf(0xFF3A2458.toInt(), 0xFF171322.toInt(), 0xFF26365A.toInt()),
         intArrayOf(0xFF56321F.toInt(), 0xFF171717.toInt(), 0xFF34302A.toInt())
     )
-    private val wallpaperLabels = arrayOf("Windows 11 Bloom", "Hijau gelap", "Ungu malam", "Amber")
+    private val wallpaperLabels = arrayOf("Windows 11 Bloom")
     private val notificationRefreshTask = object : Runnable {
         override fun run() {
             if (activePanel == 3) {
