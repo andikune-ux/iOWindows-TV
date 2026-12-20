@@ -61,6 +61,7 @@ class MainActivity : Activity() {
     private lateinit var notificationDate: TextView
     private lateinit var notificationYear: TextView
     private var calendarMonthOffset = 0
+    private var lastCalendarDayKey = ""
     private var selectedCalendarDateMillis: Long? = null
     private lateinit var search: EditText
     private lateinit var clock: TextView
@@ -102,9 +103,15 @@ class MainActivity : Activity() {
     }
     private val clockTask = object : Runnable {
         override fun run() {
-            if (::clock.isInitialized) clock.text = SimpleDateFormat("HH:mm\ndd MMM", Locale.getDefault()).format(Date())
+            val now = Calendar.getInstance()
+            if (::clock.isInitialized) clock.text = SimpleDateFormat("HH:mm\ndd MMM", Locale("id", "ID")).format(now.time)
             updateDesktopClockWidgets()
             updateNotificationDate()
+            val dayKey = "${now.get(Calendar.YEAR)}-${now.get(Calendar.DAY_OF_YEAR)}"
+            if (dayKey != lastCalendarDayKey) {
+                lastCalendarDayKey = dayKey
+                if (::calendarGrid.isInitialized && calendarMonthOffset == 0) renderCalendarMonth()
+            }
             handler.postDelayed(this, 1_000L)
         }
     }
@@ -118,7 +125,7 @@ class MainActivity : Activity() {
                 val row = card.getChildAt(childIndex) as? TextView ?: continue
                 when (row.tag) {
                     "clock-widget-value" -> row.text = DesktopWidgetFormatter.clockText(prefs.getInt("desktop_widget_clock_template", 0))
-                    "calendar-widget-value" -> row.text = SimpleDateFormat("EEEE, d MMMM yyyy", Locale.getDefault()).format(Date())
+                    "calendar-widget-value" -> row.text = SimpleDateFormat("EEEE, d MMMM yyyy", Locale("id", "ID")).format(Date())
                 }
             }
         }
