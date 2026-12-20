@@ -15,6 +15,20 @@ class LauncherConfigTest {
     }
 
     @Test
+    fun widgetMovementNeverLeavesTheAvailableDesktopBounds() {
+        assertEquals(LauncherState.WidgetPosition(0f, 0f), LauncherState.clampWidgetPosition(-30f, -12f, 400, 250))
+        assertEquals(LauncherState.WidgetPosition(400f, 250f), LauncherState.clampWidgetPosition(500f, 300f, 400, 250))
+        assertEquals(LauncherState.WidgetPosition(125f, 75f), LauncherState.clampWidgetPosition(125f, 75f, 400, 250))
+    }
+
+    @Test
+    fun widgetResizeRespectsMinimumAndMaximumDimensions() {
+        assertEquals(LauncherState.WidgetSize(180, 76), LauncherState.resizeWidget(200, 100, -100, -100, 360))
+        assertEquals(LauncherState.WidgetSize(360, 300), LauncherState.resizeWidget(300, 250, 100, 100, 360))
+        assertEquals(LauncherState.WidgetSize(266, 104), LauncherState.resizeWidget(266, 104, 0, 0, 390))
+    }
+
+    @Test
     fun launcherActivitiesKeepDistinctComponentsAndRemoveDuplicateQueries() {
         val queried = listOf(
             "com.example/.TvHome",
