@@ -153,12 +153,12 @@ import java.util.Locale
             val cell = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(10), dp(7), dp(8), dp(6))
-                background = rounded(if (selected) 0xFF0067C0.toInt() else 0xFF4A4A4A.toInt(), 5)
+                background = rounded(if (selected) 0xFF0067C0.toInt() else 0xB84A4D53.toInt(), 8)
                 isFocusable = true; isClickable = true
                 setOnClickListener { when (label) { "Bluetooth" -> handleBluetoothTileClick(action); "Suara" -> showVolumeControl(); else -> openSystemAction(action) } }
                 setOnFocusChangeListener { v, focused ->
                     val fill = if (focused) 0xFF50565E.toInt() else if (label == "Wi-Fi" && wifiIsConnected() || label == "Bluetooth" && bluetoothConnectionLabel() == "Bluetooth aktif") 0xFF0067C0.toInt() else if (selected) 0xFF0067C0.toInt() else 0xFF4A4A4A.toInt()
-                    v.background = if (focused) focusSurface(fill, 5) else rounded(fill, 5)
+                    v.background = if (focused) focusSurface(fill, 8) else rounded(fill, 8)
                 }
             }
             cell.addView(ImageView(this).apply {
@@ -179,7 +179,7 @@ import java.util.Locale
                     if (label == "Bluetooth") quickBluetoothStatus = this
                 })
             }, LinearLayout.LayoutParams(0, -2, 1f))
-            cell.layoutParams = GridLayout.LayoutParams().apply { width = dp(148); height = dp(58); setMargins(dp(3), dp(3), dp(3), dp(3)) }
+            cell.layoutParams = GridLayout.LayoutParams().apply { width = dp(148); height = dp(62); setMargins(dp(4), dp(4), dp(4), dp(4)) }
             if (label == "Wi-Fi") quickWifiTile = cell
             if (label == "Bluetooth") quickBluetoothTile = cell
             quickTiles.addView(cell)
@@ -250,7 +250,7 @@ import java.util.Locale
             addView(SeekBar(this@buildQuickPanel).apply {
                 max = 255
                 progress = try {
-                    Settings.System.getInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS, 128).coerceIn(1, 255)
+                    Settings.System.getInt(this@buildQuickPanel.contentResolver, Settings.System.SCREEN_BRIGHTNESS, 128).coerceIn(1, 255)
                 } catch (_: Exception) { 128 }
                 isEnabled = canWriteBrightness
                 contentDescription = "Atur kecerahan layar"
@@ -258,7 +258,7 @@ import java.util.Locale
                     override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
                         if (fromUser && Settings.System.canWrite(this@buildQuickPanel)) {
                             try {
-                                Settings.System.putInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS, progress.coerceAtLeast(1))
+                                Settings.System.putInt(this@buildQuickPanel.contentResolver, Settings.System.SCREEN_BRIGHTNESS, progress.coerceAtLeast(1))
                             } catch (_: Exception) {
                                 Toast.makeText(this@buildQuickPanel, "Kecerahan tidak dapat diubah oleh firmware ini", Toast.LENGTH_SHORT).show()
                             }
