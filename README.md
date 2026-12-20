@@ -52,6 +52,9 @@ Minimum SDK 23 (Android 6.0). Launcher memakai intent category HOME, LEANBACK_LA
 - Notification Center dengan kalender, riwayat hingga 20 notifikasi, pembaruan saat panel terbuka, dan penghapusan riwayat lokal tanpa menutup notifikasi sistem.
 - Widget desktop Jam, Kalender, Informasi perangkat, dan Pintasan pengaturan; posisi, ukuran, dan template jam dapat diatur dengan sentuhan atau remote.
 - Pengaturan launcher untuk memilih launcher default dan mengelola akses notifikasi.
+- Daftar aplikasi mempertahankan beberapa aktivitas launcher dalam satu paket; tekan lama untuk memilih aktivitas lain jika tersedia.
+- Ukuran teks mengikuti skala responsif UI pada berbagai resolusi.
+- Status Wi-Fi, Bluetooth, dan baterai diperbarui ketika perubahan sistem diterima.
 
 ## Pekerjaan dan validasi yang masih diperlukan
 
