@@ -35,17 +35,23 @@ internal class WindowsFileManager(private val activity: MainActivity) {
     private val parents = mutableListOf<Pair<String, String>>()
 
     fun openComputer() {
-        val uri = tree
+        val uri = usableTree()
         if (uri == null) { askForFolder(); return }
+        val rootId = runCatching { DocumentsContract.getTreeDocumentId(uri) }.getOrNull()
+        if (rootId.isNullOrBlank()) {
+            tree = null
+            askForFolder()
+            return
+        }
         trashMode = false
         parents.clear()
-        currentId = DocumentsContract.getTreeDocumentId(uri)
+        currentId = rootId
         currentName = "PC ini"
         show()
     }
 
     fun openRecycleBin() {
-        if (tree == null) { askForFolder(); return }
+        if (usableTree() == null) { askForFolder(); return }
         val id = ensureTrash()
         if (id.isBlank()) { toast("Recycle Bin tidak dapat dibuat pada folder ini."); return }
         trashMode = true
@@ -56,8 +62,28 @@ internal class WindowsFileManager(private val activity: MainActivity) {
     }
 
     fun onStorageTreeSelected(uri: Uri) {
+        val hasReadWriteGrant = activity.contentResolver.persistedUriPermissions.any {
+            it.uri == uri && it.isReadPermission && it.isWritePermission
+        }
+        if (!hasReadWriteGrant) {
+            toast("Izin baca dan tulis folder tidak tersimpan. Pilih folder dan izinkan akses kembali.")
+            tree = null
+            return
+        }
         tree = uri
         openComputer()
+    }
+
+    private fun usableTree(): Uri? {
+        val uri = tree ?: return null
+        val granted = activity.contentResolver.persistedUriPermissions.any {
+            it.uri == uri && it.isReadPermission && it.isWritePermission
+        }
+        if (!granted) {
+            tree = null
+            return null
+        }
+        return uri
     }
 
     private fun askForFolder() {
@@ -98,7 +124,8 @@ internal class WindowsFileManager(private val activity: MainActivity) {
             .setTitle(if (trashMode) "Recycle Bin" else "File Explorer · This PC")
             .setView(panel).setNegativeButton("Tutup", null).create()
         dialog?.show()
-        dialog?.window?.setLayout(activity.dp(520), -2)
+        val availableWidth = (activity.resources.displayMetrics.widthPixels - activity.dp(32)).coerceAtLeast(activity.dp(280))
+        dialog?.window?.setLayout(activity.dp(560).coerceAtMost(availableWidth), -2)
         render()
     }
 
@@ -135,6 +162,9 @@ internal class WindowsFileManager(private val activity: MainActivity) {
         panel.findViewWithTag<TextView>("explorer-path")?.text =
             (parents.map { it.second } + currentName).joinToString("  ›  ")
         val list = panel.findViewWithTag<LinearLayout>("explorer-list") ?: return
+        val previousFocusTag = (0 until list.childCount)
+            .mapNotNull { list.getChildAt(it).takeIf { child -> child.hasFocus() }?.tag as? String }
+            .firstOrNull()
         list.removeAllViews()
         val entries = children(currentId)
             .filterNot { !trashMode && it.name == TRASH_FOLDER }
@@ -152,6 +182,7 @@ internal class WindowsFileManager(private val activity: MainActivity) {
                 setPadding(activity.dp(8), activity.dp(5), activity.dp(8), activity.dp(5))
                 background = activity.rounded(0xFF303943.toInt(), 7)
                 isFocusable = true; isClickable = true
+                tag = entry.id
                 contentDescription = if (entry.directory) "Folder ${entry.name}" else "File ${entry.name}"
                 setOnClickListener {
                     if (entry.directory && !trashMode) {
@@ -187,6 +218,13 @@ internal class WindowsFileManager(private val activity: MainActivity) {
         } else if (entries.isEmpty()) {
             list.addView(activity.taskButton("Pilih lokasi lain", "Pilih folder penyimpanan lain") { activity.requestStorageFolder() },
                 LinearLayout.LayoutParams(-1, activity.dp(40)))
+        }
+        list.post {
+            val focusTarget = if (previousFocusTag != null) {
+                (0 until list.childCount).map { list.getChildAt(it) }.firstOrNull { it.tag == previousFocusTag }
+            } else null
+            (focusTarget ?: (0 until list.childCount).map { list.getChildAt(it) }.firstOrNull { it.isFocusable })
+                ?.requestFocus()
         }
     }
 
@@ -262,7 +300,10 @@ internal class WindowsFileManager(private val activity: MainActivity) {
         }.getOrNull()
         if (moved == null) {
             moved = copy(source, bin, uniqueName)
-            if (moved != null && !deleteTree(source)) { deleteTree(moved); moved = null }
+            if (moved != null && !deleteTree(source)) {
+                deleteTree(moved)
+                moved = null
+            }
         }
         if (moved == null) { toast("Item tidak dapat dipindahkan ke Recycle Bin."); return }
         val movedId = runCatching { DocumentsContract.getDocumentId(moved!!) }.getOrNull() ?: uniqueName
@@ -284,7 +325,10 @@ internal class WindowsFileManager(private val activity: MainActivity) {
         }.getOrNull()
         if (restored == null) {
             restored = copy(source, destination, name)
-            if (restored != null && !deleteTree(source)) { deleteTree(restored); restored = null }
+            if (restored != null && !deleteTree(source)) {
+                deleteTree(restored)
+                restored = null
+            }
         }
         if (restored == null) { toast("Item tidak dapat dipulihkan."); return }
         val renamed = runCatching { DocumentsContract.renameDocument(resolver, restored!!, name) }.getOrNull()
@@ -307,8 +351,8 @@ internal class WindowsFileManager(private val activity: MainActivity) {
             .setMessage("Semua item akan dihapus permanen.")
             .setNegativeButton("Batal", null).setPositiveButton("Kosongkan") { _, _ ->
                 children(currentId).forEach { item ->
-                    docUri(item.id)?.let { deleteTree(it) }
-                    removeTrash(item.id)
+                    val deleted = docUri(item.id)?.let { deleteTree(it) } == true
+                    if (deleted) removeTrash(item.id)
                 }
                 render()
             }.show()
@@ -322,7 +366,8 @@ internal class WindowsFileManager(private val activity: MainActivity) {
     }
 
     private fun ensureTrash(): String {
-        val rootId = runCatching { DocumentsContract.getTreeDocumentId(tree!!) }.getOrDefault("")
+        val grantedTree = usableTree() ?: return ""
+        val rootId = runCatching { DocumentsContract.getTreeDocumentId(grantedTree) }.getOrDefault("")
         if (rootId.isBlank()) return ""
         children(rootId).firstOrNull { it.name == TRASH_FOLDER && it.directory }?.let { return it.id }
         val rootUri = docUri(rootId) ?: return ""
@@ -333,7 +378,7 @@ internal class WindowsFileManager(private val activity: MainActivity) {
     }
 
     private fun children(parentId: String): List<Entry> {
-        val grantedTree = tree ?: return emptyList()
+        val grantedTree = usableTree() ?: return emptyList()
         return try {
             val uri = DocumentsContract.buildChildDocumentsUriUsingTree(grantedTree, parentId)
             val columns = arrayOf(
@@ -361,7 +406,7 @@ internal class WindowsFileManager(private val activity: MainActivity) {
         } catch (_: Exception) { emptyList() }
     }
 
-    private fun docUri(id: String): Uri? = tree?.let {
+    private fun docUri(id: String): Uri? = usableTree()?.let {
         runCatching { DocumentsContract.buildDocumentUriUsingTree(it, id) }.getOrNull()
     }
 
@@ -370,16 +415,29 @@ internal class WindowsFileManager(private val activity: MainActivity) {
             val mime = mimeOf(source)
             if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
                 val folder = DocumentsContract.createDocument(resolver, destinationParent, mime, name) ?: return null
-                children(DocumentsContract.getDocumentId(source)).forEach { child ->
-                    val childUri = docUri(child.id) ?: return null
-                    if (copy(childUri, folder, child.name) == null) return null
+                val copiedAll = children(DocumentsContract.getDocumentId(source)).all { child ->
+                    val childUri = docUri(child.id)
+                    childUri != null && copy(childUri, folder, child.name) != null
+                }
+                if (!copiedAll) {
+                    deleteTree(folder)
+                    return null
                 }
                 folder
             } else {
                 val target = DocumentsContract.createDocument(resolver, destinationParent, mime, name) ?: return null
-                val input = resolver.openInputStream(source) ?: return null
-                val output = resolver.openOutputStream(target, "w") ?: return null
-                input.use { src -> output.use { dst -> src.copyTo(dst) } }
+                val copied = runCatching {
+                    val input = resolver.openInputStream(source) ?: return@runCatching false
+                    input.use { src ->
+                        val output = resolver.openOutputStream(target, "w") ?: return@runCatching false
+                        output.use { dst -> src.copyTo(dst) }
+                    }
+                    true
+                }.getOrDefault(false)
+                if (!copied) {
+                    runCatching { DocumentsContract.deleteDocument(resolver, target) }
+                    return null
+                }
                 target
             }
         } catch (_: Exception) { null }
