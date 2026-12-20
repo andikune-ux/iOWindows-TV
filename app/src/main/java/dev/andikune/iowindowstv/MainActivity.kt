@@ -214,14 +214,19 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
         }
         systemTray.addView(taskButton("⌁", "Jaringan dan pengaturan cepat") { togglePanel(2) },
-            LinearLayout.LayoutParams(dp(42), dp(46)))
+            LinearLayout.LayoutParams(dp(38), dp(46)))
+        systemTray.addView(taskButton("♫", "Pengaturan suara") { openSystemAction(Settings.ACTION_SOUND_SETTINGS) },
+            LinearLayout.LayoutParams(dp(36), dp(46)))
+        systemTray.addView(taskButton("▰", "Status baterai dan pengaturan daya") { togglePanel(2) },
+            LinearLayout.LayoutParams(dp(36), dp(46)))
         systemTray.addView(taskButton("◉", "Kalender dan notifikasi") { togglePanel(3) },
-            LinearLayout.LayoutParams(dp(42), dp(46)))
+            LinearLayout.LayoutParams(dp(38), dp(46)))
         clock = TextView(this).apply {
             textSize = 11f
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
-            setPadding(dp(6), 0, dp(4), 0)
+            setLineSpacing(0f, 0.94f)
+            setPadding(dp(5), 0, dp(3), 0)
             isFocusable = true
             setOnClickListener { togglePanel(3) }
             setOnFocusChangeListener { v, focused ->
@@ -466,22 +471,29 @@ class MainActivity : Activity() {
         if (!::taskbarApps.isInitialized) return
         taskbarApps.removeAllViews()
         recent.toList().asReversed().take(3).mapNotNull { pkg -> apps.firstOrNull { it.pkg == pkg } }.forEach { app ->
-            val icon = ImageView(this).apply {
-                setImageDrawable(app.icon)
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                contentDescription = app.label
+            val tile = FrameLayout(this).apply {
                 isFocusable = true
                 isClickable = true
-                background = rounded(0xFF303B50.toInt(), 10)
-                setPadding(dp(6), dp(6), dp(6), dp(6))
+                contentDescription = app.label
+                background = null
                 setOnClickListener { launchApp(app.pkg) }
-                setOnFocusChangeListener { v, focused ->
-                    v.background = rounded(if (focused) 0xFF405875.toInt() else 0xFF303B50.toInt(), 10)
+                setOnFocusChangeListener { view, focused ->
+                    view.background = if (focused) rounded(0x443F4854, 8) else null
+                    view.scaleX = if (focused) 1.06f else 1f
+                    view.scaleY = if (focused) 1.06f else 1f
                 }
             }
-            taskbarApps.addView(icon, LinearLayout.LayoutParams(dp(40), dp(40)).apply {
-                leftMargin = dp(3)
-                rightMargin = dp(3)
+            tile.addView(ImageView(this).apply {
+                setImageDrawable(app.icon)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                setPadding(dp(4), dp(4), dp(4), dp(4))
+            }, FrameLayout.LayoutParams(dp(34), dp(34), Gravity.CENTER))
+            tile.addView(View(this).apply {
+                setBackgroundColor(0xFF76B9ED.toInt())
+            }, FrameLayout.LayoutParams(dp(18), dp(2), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
+            taskbarApps.addView(tile, LinearLayout.LayoutParams(dp(42), dp(46)).apply {
+                leftMargin = dp(2)
+                rightMargin = dp(2)
             })
         }
     }
@@ -826,6 +838,8 @@ class MainActivity : Activity() {
             "⚙" -> "settings"
             "◉" -> "calendar"
             "⌁" -> "network"
+            "♫" -> "speaker"
+            "▰" -> "battery"
             else -> null
         }
         val fallbackRes = when (symbol) {
