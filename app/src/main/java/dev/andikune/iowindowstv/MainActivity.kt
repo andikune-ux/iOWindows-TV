@@ -971,6 +971,7 @@ class MainActivity : Activity() {
             "Perkecil ukuran",
             "Perbesar ukuran",
             "Ukuran saat ini: $sizeLabel",
+            "Buka Pengaturan Cepat",
             "Nonaktifkan widget"
         )
         AlertDialog.Builder(this).setTitle(DesktopWidgetCatalog.items.first { it.id == id }.label)
@@ -980,7 +981,8 @@ class MainActivity : Activity() {
                     1 -> moveDesktopWidget(id, 1)
                     2 -> changeDesktopWidgetSize(id, -1)
                     3 -> changeDesktopWidgetSize(id, 1)
-                    5 -> saveDesktopWidgetOrder(order.filterNot { it == id }).also { renderDesktopWidgets() }
+                    5 -> togglePanel(2)
+                    6 -> saveDesktopWidgetOrder(order.filterNot { it == id }).also { renderDesktopWidgets() }
                 }
             }.show()
     }
