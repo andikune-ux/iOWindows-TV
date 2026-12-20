@@ -185,41 +185,99 @@ class MainActivity : Activity() {
     }
 
     private fun buildTaskbar() {
-        // Windows 11-style full-width translucent taskbar with a centered app group.
+        // Bar transparan bergaya Windows 11; ikon lokal agar tidak membutuhkan jaringan.
         val bar = FrameLayout(this).apply {
-            background = rounded(0xE61C1C1C.toInt(), 0)
-            setPadding(dp(18), dp(4), dp(18), dp(4))
-            elevation = dp(14).toFloat()
+            background = rounded(0xCC17191D.toInt(), 0)
+            setPadding(dp(12), dp(3), dp(12), dp(3))
+            elevation = dp(12).toFloat()
         }
         val centerGroup = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-        centerGroup.addView(taskButton("⊞", "Start") { togglePanel(1) }, LinearLayout.LayoutParams(dp(48), dp(48)))
-        centerGroup.addView(taskButton("▦", "Cari dan semua aplikasi") { togglePanel(1); search.requestFocus() }, LinearLayout.LayoutParams(dp(48), dp(48)))
-        centerGroup.addView(taskButton("⚙", "Pengaturan launcher") { showLauncherSettings() }, LinearLayout.LayoutParams(dp(48), dp(48)))
-        taskbarApps = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        centerGroup.addView(taskbarApps, LinearLayout.LayoutParams(-2, -1).apply { leftMargin = dp(8) })
+        fun addCenter(symbol: String, label: String, action: () -> Unit) {
+            centerGroup.addView(taskButton(symbol, label, action), LinearLayout.LayoutParams(dp(48), dp(48)))
+        }
+        addCenter("⊞", "Start") { togglePanel(1) }
+        addCenter("▦", "Cari aplikasi") { togglePanel(1); search.requestFocus() }
+        addCenter("▤", "Aplikasi terbaru") { showRecentApps() }
+        addCenter("⚙", "Pengaturan launcher") { showLauncherSettings() }
+        taskbarApps = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        centerGroup.addView(taskbarApps, LinearLayout.LayoutParams(-2, -1).apply { leftMargin = dp(5) })
         bar.addView(centerGroup, FrameLayout.LayoutParams(-2, -1, Gravity.CENTER))
 
         val systemTray = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        systemTray.addView(taskButton("⌁", "Jaringan dan pengaturan cepat") { togglePanel(2) }, LinearLayout.LayoutParams(dp(42), dp(46)))
-        systemTray.addView(taskButton("◉", "Kalender dan notifikasi") { togglePanel(3) }, LinearLayout.LayoutParams(dp(42), dp(46)))
+        systemTray.addView(taskButton("⌁", "Jaringan dan pengaturan cepat") { togglePanel(2) },
+            LinearLayout.LayoutParams(dp(42), dp(46)))
+        systemTray.addView(taskButton("◉", "Kalender dan notifikasi") { togglePanel(3) },
+            LinearLayout.LayoutParams(dp(42), dp(46)))
         clock = TextView(this).apply {
             textSize = 11f
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
-            setPadding(dp(8), 0, dp(5), 0)
+            setPadding(dp(6), 0, dp(4), 0)
             isFocusable = true
             setOnClickListener { togglePanel(3) }
-            setOnFocusChangeListener { v, focused -> v.background = if (focused) rounded(0xFF3A3A3A.toInt(), 6) else null }
+            setOnFocusChangeListener { v, focused ->
+                v.background = if (focused) rounded(0xFF3A3D42.toInt(), 7) else null
+            }
         }
-        systemTray.addView(clock, LinearLayout.LayoutParams(dp(86), -1))
+        systemTray.addView(clock, LinearLayout.LayoutParams(dp(82), -1))
         bar.addView(systemTray, FrameLayout.LayoutParams(-2, -1, Gravity.END or Gravity.CENTER_VERTICAL))
-        root.addView(bar, FrameLayout.LayoutParams(-1, dp(58), Gravity.BOTTOM))
+        bar.addView(View(this).apply { setBackgroundColor(0x24FFFFFF) },
+            FrameLayout.LayoutParams(-1, dp(1), Gravity.TOP))
+        root.addView(bar, FrameLayout.LayoutParams(-1, dp(56), Gravity.BOTTOM))
+    }
+
+    private fun showRecentApps() {
+        val recentApps = recent.toList().asReversed()
+            .mapNotNull { pkg -> apps.firstOrNull { it.pkg == pkg } }
+        if (recentApps.isEmpty()) {
+            Toast.makeText(this, "Belum ada aplikasi terbaru", Toast.LENGTH_SHORT).show()
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Aplikasi terbaru")
+            .setItems(recentApps.map { it.label }.toTypedArray()) { _, which ->
+                recentApps.getOrNull(which)?.let { launchApp(it.pkg) }
+            }
+            .setNegativeButton("Tutup", null)
+            .show()
+    }
+
+    private fun windowsTaskbarIcon(fileName: String): android.graphics.drawable.Drawable? {
+        if (taskbarIconCache.containsKey(fileName)) return taskbarIconCache[fileName]
+        val drawable = runCatching {
+            val bytes = assets.open("windows11/$fileName.ico").use { it.readBytes() }
+            fun u16(offset: Int): Int =
+                (bytes[offset].toInt() and 0xff) or ((bytes[offset + 1].toInt() and 0xff) shl 8)
+            fun u32(offset: Int): Long =
+                (u16(offset).toLong() and 0xffffL) or ((u16(offset + 2).toLong() and 0xffffL) shl 16)
+            if (bytes.size < 22 || u16(0) != 0 || u16(2) != 1) return@runCatching null
+            val count = u16(4).coerceAtMost((bytes.size - 6) / 16)
+            val frames = (0 until count).map { index ->
+                val offset = 6 + index * 16
+                val width = (bytes[offset].toInt() and 0xff).let { if (it == 0) 256 else it }
+                val height = (bytes[offset + 1].toInt() and 0xff).let { if (it == 0) 256 else it }
+                Triple(width * height, u32(offset + 8), u32(offset + 12))
+            }.sortedByDescending { it.first }
+            val bitmap = frames.firstNotNullOfOrNull { frame ->
+                val start = frame.third
+                val length = frame.second
+                if (start > Int.MAX_VALUE || length > Int.MAX_VALUE ||
+                    start + length > bytes.size || length <= 0L
+                ) null else BitmapFactory.decodeByteArray(bytes, start.toInt(), length.toInt())
+            }
+            bitmap?.let { BitmapDrawable(resources, it) }
+        }.getOrNull()
+        taskbarIconCache[fileName] = drawable
+        return drawable
     }
 
     private fun resizePanelsForDisplay() {
@@ -758,8 +816,19 @@ class MainActivity : Activity() {
         }
     }
 
+    private val taskbarIconCache = mutableMapOf<String, android.graphics.drawable.Drawable?>()
+
     private fun taskButton(symbol: String, description: String, action: () -> Unit) = TextView(this).apply {
-        val iconRes = when (symbol) {
+        val assetName = when (symbol) {
+            "⊞" -> "start"
+            "▦" -> "search"
+            "▤" -> "taskview"
+            "⚙" -> "settings"
+            "◉" -> "calendar"
+            "⌁" -> "network"
+            else -> null
+        }
+        val fallbackRes = when (symbol) {
             "⊞" -> R.drawable.ic_task_start
             "▦" -> R.drawable.ic_task_search
             "⚙" -> R.drawable.ic_task_settings
@@ -767,21 +836,26 @@ class MainActivity : Activity() {
             "⌁" -> R.drawable.ic_task_network
             else -> 0
         }
-        text = if (iconRes == 0) symbol else ""
+        text = if (assetName == null) symbol else ""
         textSize = 20f
         gravity = Gravity.CENTER
         setTextColor(0xFFF3F3F3.toInt())
-        if (iconRes != 0) {
-            setCompoundDrawablesWithIntrinsicBounds(0, iconRes, 0, 0)
-            compoundDrawablePadding = 0
+        val icon = assetName?.let { windowsTaskbarIcon(it) }
+        if (icon != null) {
+            val iconSize = dp(27)
+            icon.setBounds(0, 0, iconSize, iconSize)
+            setCompoundDrawables(null, icon, null, null)
+        } else if (fallbackRes != 0) {
+            setCompoundDrawablesWithIntrinsicBounds(0, fallbackRes, 0, 0)
         }
+        compoundDrawablePadding = 0
         background = null
         contentDescription = description
         isFocusable = true
         isClickable = true
         setOnClickListener { action() }
         setOnFocusChangeListener { v, focused ->
-            v.background = if (focused) rounded(0xFF383838.toInt(), 7) else null
+            v.background = if (focused) rounded(0xFF34383E.toInt(), 8) else null
         }
     }
 
