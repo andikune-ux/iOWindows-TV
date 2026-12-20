@@ -64,4 +64,4 @@ Fitur yang membuka halaman sistem Android merupakan pintasan; launcher tidak men
 
 ## Ikon Windows 11
 
-Taskbar memakai aset ICO Windows 11 lokal untuk Start, Search, Task View, Settings, Network, dan Calendar. Aset disimpan di `app/src/main/assets/windows11/`, dimuat dari penyimpanan aplikasi, dan sumbernya dicatat di [dokumen atribusi ikon](docs/ASET-IKON-WINDOWS11.md). Tidak ada unduhan ikon saat aplikasi berjalan.
+Taskbar memakai aset ICO Windows 11 lokal untuk Start, Search, Task View, Settings, Network, dan Calendar. Aset disimpan di `app/src/main/assets/windows11/`, dimuat dari penyimpanan aplikasi, dan sumbernya dicatat di [dokumen atribusi ikon](docs/ASET-IKON-WINDOWS11.md). Ikon dibaca secara lokal dan tidak memerlukan akses jaringan saat aplikasi berjalan.
