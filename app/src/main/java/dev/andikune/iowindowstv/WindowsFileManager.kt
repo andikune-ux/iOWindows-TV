@@ -68,6 +68,10 @@ internal class WindowsFileManager(private val activity: MainActivity) {
         else toast("Izin penyimpanan tidak diberikan. File Explorer tetap dalam mode read-only.")
     }
 
+    fun onResume() {
+        if (dialog?.isShowing == true) render()
+    }
+
     private fun hasLegacyStoragePermission(): Boolean =
         Build.VERSION.SDK_INT >= 30 ||
             activity.checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
@@ -180,9 +184,17 @@ internal class WindowsFileManager(private val activity: MainActivity) {
             .mapNotNull { list.getChildAt(it).takeIf { child -> child.hasFocus() }?.tag as? String }.firstOrNull()
         list.removeAllViews()
         val items = listFiles(current)
-        val entries = items.orEmpty().sortedWith(compareBy<File> { !it.isDirectory }.thenBy { it.name.lowercase(Locale.ROOT) })
+        val entries = items.orEmpty().sortedWith(compareBy<File> { !it.isDirectory }.thenBy { it.name.lowercase(Locale.ROOT) }).toMutableList()
+        if (current.absolutePath == Environment.getExternalStorageDirectory().absolutePath) {
+            val knownFolders = arrayOf("Alarms", "Android", "Audiobooks", "DCIM", "Documents", "Download", "Movies", "Music", "Notifications", "Pictures", "Podcasts", "Ringtones")
+            knownFolders.forEach { name ->
+                val known = File(current, name)
+                if (known.exists() && entries.none { it.absolutePath == known.absolutePath }) entries.add(known)
+            }
+            entries.sortWith(compareBy<File> { !it.isDirectory }.thenBy { it.name.lowercase(Locale.ROOT) })
+        }
         if (items == null) {
-            list.addView(infoText("Android membatasi akses isi folder ini. Folder tetap ditampilkan, tetapi isinya hanya dapat dibuka setelah izin tersedia."))
+            list.addView(infoText("Android membatasi daftar isi folder ini. Folder penyimpanan standar yang dikenali tetap ditampilkan; isi yang dibatasi hanya dapat dibaca setelah izin tersedia."))
         } else if (entries.isEmpty()) {
             list.addView(infoText(if (trashMode) "Recycle Bin kosong." else "Folder ini kosong."))
         }
