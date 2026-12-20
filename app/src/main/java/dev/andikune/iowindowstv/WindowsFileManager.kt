@@ -173,8 +173,10 @@ internal class WindowsFileManager(private val activity: MainActivity) {
 
     private fun render() {
         val panel = rootView ?: return
-        panel.findViewWithTag<TextView>("explorer-path")?.text =
-            (parents.map { it.name } + current.name.ifBlank { "Penyimpanan Internal" }).joinToString("  ›  ")
+        val rootPath = Environment.getExternalStorageDirectory().absolutePath
+        val breadcrumb = parents.map { it.name } +
+            if (current.absolutePath == rootPath) "Penyimpanan Internal" else current.name
+        panel.findViewWithTag<TextView>("explorer-path")?.text = breadcrumb.joinToString("  ›  ")
         val list = panel.findViewWithTag<LinearLayout>("explorer-list") ?: return
         val previousFocusTag = (0 until list.childCount)
             .mapNotNull { list.getChildAt(it).takeIf { child -> child.hasFocus() }?.tag as? String }.firstOrNull()

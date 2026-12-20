@@ -39,7 +39,7 @@ Workflow publikasi melakukan checkout sebelum mengunduh APK agar artifact tidak 
 
 ## Catatan kompatibilitas
 
-Minimum SDK 23 (Android 6.0). Launcher memakai intent category HOME, LEANBACK_LAUNCHER, dan LAUNCHER agar dapat dipilih sebagai launcher TV sekaligus dikenali oleh app drawer Android biasa. Ketersediaan aplikasi TV bergantung pada launcher intent yang diekspos masing-masing aplikasi/perangkat.
+Minimum SDK 23 (Android 6.0). Launcher memakai intent category HOME, LEANBACK_LAUNCHER, dan LAUNCHER agar dapat dipilih sebagai launcher TV sekaligus dikenali oleh app drawer Android biasa. Ketersediaan aplikasi TV bergantung pada launcher intent yang diekspos masing-masing aplikasi/perangkat. Untuk menjelajah seluruh penyimpanan bersama pada Android 11+, pengguna perlu mengizinkan akses khusus Kelola semua file di Pengaturan Android. Tanpa izin tersebut, Android membatasi daftar folder dan operasi tulis; aplikasi tidak meminta pemilihan root folder secara manual.
 
 ## Fitur yang sudah tersedia
 
@@ -52,6 +52,10 @@ Minimum SDK 23 (Android 6.0). Launcher memakai intent category HOME, LEANBACK_LA
 - Notification Center dengan kalender, riwayat hingga 20 notifikasi, pembaruan saat panel terbuka, dan penghapusan riwayat lokal tanpa menutup notifikasi sistem.
 - Widget desktop Jam, Kalender, Informasi perangkat, dan Pintasan pengaturan; posisi, ukuran, dan template jam dapat diatur dengan sentuhan atau remote.
 - Pengaturan launcher untuk memilih launcher default dan mengelola akses notifikasi.
+- This PC membuka Penyimpanan Internal (/storage/emulated/0) langsung tanpa pemilih folder; folder standar Android dan isi yang dapat diakses ditampilkan dengan navigasi remote.
+- File Explorer memakai akses file sistem Android: Android 11+ dapat meminta izin khusus Kelola semua file untuk akses penuh; jika tidak diberikan, Explorer tetap dalam mode read-only sejauh yang diizinkan Android.
+- Recycle Bin menyimpan item pada folder tersembunyi .iowindows_recycle_bin di penyimpanan internal, dengan pemulihan nama aman saat nama asal sudah digunakan.
+- Ikon desktop This PC dan Recycle Bin memakai aset vektor lokal bergaya Windows 11.
 - Daftar aplikasi mempertahankan beberapa aktivitas launcher dalam satu paket; tekan lama untuk memilih aktivitas lain jika tersedia.
 - Ukuran teks mengikuti skala responsif UI pada berbagai resolusi.
 - Status Wi-Fi, Bluetooth, dan baterai diperbarui ketika perubahan sistem diterima.
