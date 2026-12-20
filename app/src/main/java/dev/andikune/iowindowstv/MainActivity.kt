@@ -1507,6 +1507,7 @@ class MainActivity : Activity() {
         launchAppIntent(component.packageName, Intent(Intent.ACTION_MAIN).setComponent(component))
     }
 
+    @SuppressLint("NewApi")
     private fun launchAppIntent(pkg: String, intent: Intent) {
         val unavailableReason = freeformUnavailableReason(intent)
         if (unavailableReason != null) {
