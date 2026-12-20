@@ -434,19 +434,21 @@ class MainActivity : Activity() {
         val heightDp = (resources.displayMetrics.heightPixels / resources.displayMetrics.density).toInt()
         val horizontalMargin = 28
         val verticalMargin = 78
+        val availableWidth = (widthDp - horizontalMargin * 2).coerceAtLeast(1)
+        val availableHeight = (heightDp - verticalMargin).coerceAtLeast(1)
         startPanel.layoutParams = (startPanel.layoutParams as FrameLayout.LayoutParams).apply {
-            width = dp(minOf(640, (widthDp - horizontalMargin * 2).coerceAtLeast(280)))
-            height = dp(minOf(620, (heightDp - verticalMargin).coerceAtLeast(300)))
+            width = dp(minOf(640, availableWidth))
+            height = dp(minOf(620, availableHeight))
             gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
             bottomMargin = dp(56)
         }
         quickPanel.layoutParams = (quickPanel.layoutParams as FrameLayout.LayoutParams).apply {
-            width = dp(minOf(350, (widthDp - horizontalMargin * 2).coerceAtLeast(260)))
+            width = dp(minOf(350, availableWidth))
             bottomMargin = dp(56); rightMargin = dp(12)
         }
         notificationPanel.layoutParams = (notificationPanel.layoutParams as FrameLayout.LayoutParams).apply {
-            width = dp(minOf(390, (widthDp - horizontalMargin * 2).coerceAtLeast(280)))
-            height = dp(minOf(560, (heightDp - verticalMargin).coerceAtLeast(300)))
+            width = dp(minOf(390, availableWidth))
+            height = dp(minOf(560, availableHeight))
             bottomMargin = dp(56); rightMargin = dp(12)
         }
     }
