@@ -66,7 +66,7 @@ class MainActivity : Activity() {
     internal lateinit var search: EditText
     private lateinit var clock: TextView
     private lateinit var taskbarApps: LinearLayout
-    private lateinit var prefs: SharedPreferences
+    internal lateinit var prefs: SharedPreferences
     internal val handler = Handler(Looper.getMainLooper())
     private var systemStatusReceiverRegistered = false
     private val systemStatusReceiver = object : android.content.BroadcastReceiver() {
@@ -501,7 +501,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun panelTitle(value: String) = TextView(this).apply {
+    internal fun panelTitle(value: String) = TextView(this).apply {
         text = value; textSize = scaledSp(18f); setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
     }
 
@@ -1506,7 +1506,7 @@ class MainActivity : Activity() {
         else Toast.makeText(this, "Aplikasi tidak dapat dibuka", Toast.LENGTH_SHORT).show()
     }
 
-    private fun launchApp(component: ComponentName) {
+    internal fun launchApp(component: ComponentName) {
         launchAppIntent(component.packageName, Intent(Intent.ACTION_MAIN).setComponent(component))
     }
 
@@ -1707,6 +1707,7 @@ class MainActivity : Activity() {
     internal fun isNotificationYearReady(): Boolean = this::notificationYear.isInitialized
     internal fun isCalendarMonthTitleReady(): Boolean = this::calendarMonthTitle.isInitialized
     internal fun isCalendarGridReady(): Boolean = this::calendarGrid.isInitialized
+    internal fun isStartHeadingReady(): Boolean = this::startHeading.isInitialized
     internal fun isStartContentReady(): Boolean = this::startContent.isInitialized
     internal fun isQuickWifiStatusReady(): Boolean = this::quickWifiStatus.isInitialized
     internal fun isQuickBluetoothStatusReady(): Boolean = this::quickBluetoothStatus.isInitialized
