@@ -297,6 +297,7 @@ class MainActivity : Activity() {
             isFillViewport = true
             addView(grid)
         }
+        lateinit var dialog: AlertDialog
         fun renderCards() {
             grid.removeAllViews()
             val recentApps = recent.toList().asReversed()
@@ -371,7 +372,7 @@ class MainActivity : Activity() {
         dialogContent.addView(scroll, LinearLayout.LayoutParams(-1, dp(300)).apply {
             topMargin = dp(5)
         })
-        val dialog = AlertDialog.Builder(this)
+        dialog = AlertDialog.Builder(this)
             .setTitle("Task View")
             .setView(dialogContent)
             .setNegativeButton("Tutup", null)
