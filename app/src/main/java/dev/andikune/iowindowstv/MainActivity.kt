@@ -294,15 +294,13 @@ class MainActivity : Activity() {
             bottomMargin = dp(56)
         }
         quickPanel.layoutParams = (quickPanel.layoutParams as FrameLayout.LayoutParams).apply {
-            width = dp(minOf(360, (widthDp - horizontalMargin * 2).coerceAtLeast(260)))
-            bottomMargin = dp(88)
-            rightMargin = dp(minOf(90, horizontalMargin))
+            width = dp(minOf(350, (widthDp - horizontalMargin * 2).coerceAtLeast(260)))
+            bottomMargin = dp(56); rightMargin = dp(12)
         }
         notificationPanel.layoutParams = (notificationPanel.layoutParams as FrameLayout.LayoutParams).apply {
             width = dp(minOf(390, (widthDp - horizontalMargin * 2).coerceAtLeast(280)))
-            height = dp(minOf(570, (heightDp - verticalMargin).coerceAtLeast(300)))
-            bottomMargin = dp(88)
-            rightMargin = dp(minOf(90, horizontalMargin))
+            height = dp(minOf(560, (heightDp - verticalMargin).coerceAtLeast(300)))
+            bottomMargin = dp(56); rightMargin = dp(12)
         }
     }
 
@@ -335,41 +333,78 @@ class MainActivity : Activity() {
                 } else false
             }
         }
-        startPanel.addView(search, LinearLayout.LayoutParams(-1, dp(42)).apply { bottomMargin = dp(16) })
-        startContent = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        startPanel.addView(ScrollView(this).apply { addView(startContent) }, LinearLayout.LayoutParams(-1, 0, 1f))
-        val footer = LinearLayout(this).apply {
+        val startHeading = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(8), dp(4), dp(4), dp(2))
-            background = rounded(0xFF353535.toInt(), 5)
+            addView(TextView(this@MainActivity).apply {
+                text = "Disematkan"; textSize = 14f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
+            }, LinearLayout.LayoutParams(0, dp(32), 1f))
+            addView(TextView(this@MainActivity).apply {
+                text = "Semua aplikasi  ›"; textSize = 11f; setTextColor(0xFFE4E4E4.toInt())
+                gravity = Gravity.CENTER; setPadding(dp(10), 0, dp(10), 0); isFocusable = true
+                setOnClickListener { search.setText(""); renderStart("") }
+            }, LinearLayout.LayoutParams(-2, dp(30)))
+        }
+        startPanel.addView(search, LinearLayout.LayoutParams(-1, dp(42)).apply { bottomMargin = dp(12) })
+        startPanel.addView(startHeading, LinearLayout.LayoutParams(-1, dp(34)).apply { bottomMargin = dp(4) })
+        startContent = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        startPanel.addView(ScrollView(this).apply { isFillViewport = true; addView(startContent) }, LinearLayout.LayoutParams(-1, 0, 1f))
+        val footer = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(10), dp(3), dp(5), dp(3)); background = rounded(0xFF353535.toInt(), 4)
         }
         footer.addView(TextView(this).apply {
-            text = "●   iOWindows TV"
-            textSize = 12f
-            setTextColor(Color.WHITE)
-        }, LinearLayout.LayoutParams(0, dp(42), 1f))
-        footer.addView(taskButton("⏻", "Menu daya") { showPowerMenu() },
-            LinearLayout.LayoutParams(dp(44), dp(42)))
-        startPanel.addView(footer, LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(12) })
+            text = "●"; textSize = 14f; setTextColor(0xFF65A8E8.toInt()); gravity = Gravity.CENTER
+        }, LinearLayout.LayoutParams(dp(26), dp(40)))
+        footer.addView(TextView(this).apply {
+            text = "iOWindows TV"; textSize = 12f; setTextColor(Color.WHITE); gravity = Gravity.CENTER_VERTICAL
+        }, LinearLayout.LayoutParams(0, dp(40), 1f))
+        footer.addView(taskButton("⏻", "Menu daya") { showPowerMenu() }, LinearLayout.LayoutParams(dp(42), dp(40)))
+        startPanel.addView(footer, LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(10) })
         root.addView(startPanel, FrameLayout.LayoutParams(dp(640), dp(620), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(56) })
     }
 
     private fun buildQuickPanel() {
         quickPanel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(18), dp(20), dp(18))
-            background = rounded(0xF21D2636.toInt(), 22); visibility = View.GONE; elevation = dp(18).toFloat()
+            orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(16), dp(16), dp(14))
+            background = rounded(0xF2383838.toInt(), 8); visibility = View.GONE; elevation = dp(22).toFloat()
         }
-        quickPanel.addView(panelTitle("Pengaturan cepat"))
-        addSetting("Wi-Fi dan jaringan", Settings.ACTION_WIFI_SETTINGS)
-        addSetting("Bluetooth", Settings.ACTION_BLUETOOTH_SETTINGS)
-        addSetting("Tampilan", Settings.ACTION_DISPLAY_SETTINGS)
-        addSetting("Suara", Settings.ACTION_SOUND_SETTINGS)
-        addSetting("Pengaturan Android", Settings.ACTION_SETTINGS)
+        val quickHeading = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            addView(panelTitle("Pengaturan cepat"), LinearLayout.LayoutParams(0, dp(32), 1f))
+            addView(TextView(this@MainActivity).apply {
+                text = "⚙"; textSize = 17f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+                isFocusable = true; setOnClickListener { openSystemAction(Settings.ACTION_SETTINGS) }
+            }, LinearLayout.LayoutParams(dp(34), dp(32)))
+        }
+        quickPanel.addView(quickHeading)
+        val quickTiles = GridLayout(this).apply { columnCount = 2; useDefaultMargins = false }
+        fun quickTile(label: String, subtitle: String, action: String, selected: Boolean) {
+            val cell = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(12), dp(7), dp(8), dp(6))
+                background = rounded(if (selected) 0xFF0067C0.toInt() else 0xFF4A4A4A.toInt(), 5)
+                isFocusable = true; isClickable = true
+                setOnClickListener { openSystemAction(action) }
+                setOnFocusChangeListener { v, focused ->
+                    v.background = rounded(if (focused) 0xFF626262.toInt() else if (selected) 0xFF0067C0.toInt() else 0xFF4A4A4A.toInt(), 5)
+                }
+            }
+            cell.addView(TextView(this).apply { text = label; textSize = 12f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD })
+            cell.addView(TextView(this).apply { text = subtitle; textSize = 9f; setTextColor(0xFFE0E0E0.toInt()) })
+            cell.layoutParams = GridLayout.LayoutParams().apply { width = dp(154); height = dp(58); setMargins(dp(3), dp(3), dp(3), dp(3)) }
+            quickTiles.addView(cell)
+        }
+        quickTile("Wi-Fi", "Jaringan nirkabel", Settings.ACTION_WIFI_SETTINGS, true)
+        quickTile("Bluetooth", "Perangkat terdekat", Settings.ACTION_BLUETOOTH_SETTINGS, false)
+        quickTile("Tampilan", "Layar dan resolusi", Settings.ACTION_DISPLAY_SETTINGS, false)
+        quickTile("Suara", "Output audio", Settings.ACTION_SOUND_SETTINGS, false)
+        quickPanel.addView(quickTiles, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        quickPanel.addView(View(this).apply { setBackgroundColor(0x44FFFFFF) }, LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(10); bottomMargin = dp(8) })
         quickPanel.addView(TextView(this).apply {
-            text = "Pintasan membuka halaman sistem Android."; textSize = 10f
-            setTextColor(0xFFB8C5D8.toInt()); setPadding(0, dp(10), 0, 0)
-        })
+            text = "Pengaturan perangkat  ⚙"; textSize = 10f; setTextColor(0xFFE0E0E0.toInt())
+            gravity = Gravity.CENTER_VERTICAL; isFocusable = true; setOnClickListener { openSystemAction(Settings.ACTION_SETTINGS) }
+        }, LinearLayout.LayoutParams(-1, dp(28)))
         root.addView(quickPanel, FrameLayout.LayoutParams(dp(360), -2, Gravity.BOTTOM or Gravity.END).apply {
             rightMargin = dp(90); bottomMargin = dp(88)
         })
@@ -377,13 +412,16 @@ class MainActivity : Activity() {
 
     private fun buildNotificationPanel() {
         notificationPanel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(18), dp(20), dp(18))
-            background = rounded(0xF21D2636.toInt(), 22); visibility = View.GONE; elevation = dp(18).toFloat()
+            orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(16), dp(18), dp(14))
+            background = rounded(0xF2383838.toInt(), 8); visibility = View.GONE; elevation = dp(22).toFloat()
         }
-        notificationPanel.addView(panelTitle("Notifikasi dan kalender"))
         notificationPanel.addView(TextView(this).apply {
-            text = SimpleDateFormat("EEEE, d MMMM yyyy", Locale.getDefault()).format(Date())
-            textSize = 13f; setTextColor(0xFFDCE7F5.toInt()); setPadding(0, dp(6), 0, dp(8))
+            text = SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(Date())
+            textSize = 15f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
+        })
+        notificationPanel.addView(TextView(this).apply {
+            text = SimpleDateFormat("yyyy", Locale.getDefault()).format(Date())
+            textSize = 11f; setTextColor(0xFFCDCDCD.toInt()); setPadding(0, dp(2), 0, dp(8))
         })
         notificationPanel.addView(buildCalendar())
         val notificationHeader = LinearLayout(this).apply {
@@ -414,8 +452,8 @@ class MainActivity : Activity() {
         val now = Calendar.getInstance()
         val month = Calendar.getInstance().apply { set(now.get(Calendar.YEAR), now.get(Calendar.MONTH), 1) }
         val offset = (month.get(Calendar.DAY_OF_WEEK) + 5) % 7
-        val grid = GridLayout(this).apply { columnCount = 7 }
-        listOf("S", "S", "R", "K", "J", "S", "M").forEach { grid.addView(calendarCell(it, false)) }
+        val grid = GridLayout(this).apply { columnCount = 7; useDefaultMargins = false }
+        listOf("M", "S", "S", "R", "K", "J", "S").forEach { grid.addView(calendarCell(it, false, true)) }
         repeat(offset) { grid.addView(calendarCell("", false)) }
         for (day in 1..month.getActualMaximum(Calendar.DAY_OF_MONTH)) {
             grid.addView(calendarCell(day.toString(), day == now.get(Calendar.DAY_OF_MONTH)))
@@ -430,11 +468,11 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun calendarCell(value: String, today: Boolean) = TextView(this).apply {
-        text = value; textSize = 11f; gravity = Gravity.CENTER
-        setTextColor(if (today) Color.WHITE else 0xFFB8C5D8.toInt())
-        if (today) background = rounded(0xFF1769AA.toInt(), 18)
-        layoutParams = GridLayout.LayoutParams().apply { width = dp(42); height = dp(29) }
+    private fun calendarCell(value: String, today: Boolean, heading: Boolean = false) = TextView(this).apply {
+        text = value; textSize = if (heading) 9f else 10f; gravity = Gravity.CENTER
+        setTextColor(when { today -> Color.WHITE; heading -> 0xFFBDBDBD.toInt(); else -> 0xFFE6E6E6.toInt() })
+        if (today) background = rounded(0xFF0067C0.toInt(), 18)
+        layoutParams = GridLayout.LayoutParams().apply { width = dp(42); height = dp(if (heading) 24 else 30) }
     }
 
     private fun panelTitle(value: String) = TextView(this).apply {
@@ -566,8 +604,7 @@ class MainActivity : Activity() {
         val matchingLabels = LauncherState.filterLabels(apps.map { it.label }, query).toSet()
         val found = apps.filter { matchingLabels.contains(it.label) }
         if (query.isBlank()) {
-            startContent.addView(section("Disematkan"))
-            val favGrid = GridLayout(this).apply { columnCount = 6 }
+            val favGrid = GridLayout(this).apply { columnCount = 6; useDefaultMargins = false }
             val favorites = pinned.mapNotNull { pkg -> found.firstOrNull { it.pkg == pkg } }
             if (favorites.isEmpty()) favGrid.addView(TextView(this).apply {
                 text = "Tekan lama aplikasi untuk menyematkannya."; textSize = 12f
@@ -575,7 +612,14 @@ class MainActivity : Activity() {
             }, GridLayout.LayoutParams().apply { width = dp(610); height = dp(50) })
             else favorites.take(18).forEach { favGrid.addView(appTile(it, 88)) }
             startContent.addView(favGrid)
-            startContent.addView(section("Direkomendasikan"))
+            val recommendedHeading = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                addView(section("Direkomendasikan"), LinearLayout.LayoutParams(0, dp(36), 1f))
+                addView(TextView(this@MainActivity).apply {
+                    text = "Lainnya  ›"; textSize = 10f; setTextColor(0xFFE0E0E0.toInt()); gravity = Gravity.CENTER
+                }, LinearLayout.LayoutParams(-2, dp(32)))
+            }
+            startContent.addView(recommendedHeading)
             val recentGrid = GridLayout(this).apply { columnCount = 3 }
             val recentApps = recent.toList().asReversed().mapNotNull { pkg -> apps.firstOrNull { it.pkg == pkg } }.take(5)
             recentApps.forEach { recentGrid.addView(appTile(it, 88)) }
@@ -600,19 +644,19 @@ class MainActivity : Activity() {
     private fun appTile(app: AppEntry, width: Int): View {
         val tile = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; isFocusable = true; isClickable = true
-            background = rounded(0x332E4058, 16); setPadding(dp(7), dp(9), dp(7), dp(8))
+            background = rounded(0x00404040, 5); setPadding(dp(4), dp(6), dp(4), dp(6))
             setOnClickListener { launchApp(app.pkg) }
             setOnLongClickListener { showAppActions(app); true }
             setOnFocusChangeListener { v, f ->
-                v.background = rounded(if (f) 0xFF405875.toInt() else 0x332E4058, 16)
+                v.background = rounded(if (f) 0xFF505050.toInt() else 0x00404040, 5)
                 v.scaleX = if (f) 1.045f else 1f; v.scaleY = if (f) 1.045f else 1f
             }
         }
         tile.addView(ImageView(this).apply {
             setImageDrawable(app.icon); scaleType = ImageView.ScaleType.FIT_CENTER
-        }, LinearLayout.LayoutParams(dp(44), dp(44)))
+        }, LinearLayout.LayoutParams(dp(34), dp(34)))
         tile.addView(TextView(this).apply {
-            text = app.label; textSize = 11f; maxLines = 2; gravity = Gravity.CENTER
+            text = app.label; textSize = 10f; maxLines = 2; gravity = Gravity.CENTER
             setTextColor(Color.WHITE); setPadding(0, dp(6), 0, 0)
         }, LinearLayout.LayoutParams(-1, -2))
         tile.layoutParams = ViewGroup.LayoutParams(dp(width), dp(96))
