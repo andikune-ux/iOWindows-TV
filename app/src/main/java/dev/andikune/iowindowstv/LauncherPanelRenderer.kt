@@ -155,7 +155,7 @@ import java.util.Locale
                 setPadding(dp(10), dp(7), dp(8), dp(6))
                 background = rounded(if (selected) 0xFF0067C0.toInt() else 0xB84A4D53.toInt(), 8)
                 isFocusable = true; isClickable = true
-                setOnClickListener { when (label) { "Bluetooth" -> handleBluetoothTileClick(action); "Suara" -> showVolumeControl(); else -> openSystemAction(action) } }
+                setOnClickListener { when (label) { "Wi-Fi" -> openWifiQuickPanel(action); "Bluetooth" -> handleBluetoothTileClick(action); "Suara" -> showVolumeControl(); else -> openSystemAction(action) } }
                 setOnFocusChangeListener { v, focused ->
                     val fill = if (focused) 0xFF50565E.toInt() else if (label == "Wi-Fi" && wifiIsConnected() || label == "Bluetooth" && bluetoothConnectionLabel() == "Bluetooth aktif") 0xFF0067C0.toInt() else if (selected) 0xFF0067C0.toInt() else 0xFF4A4A4A.toInt()
                     v.background = if (focused) focusSurface(fill, 8) else rounded(fill, 8)
