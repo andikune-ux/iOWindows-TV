@@ -1725,7 +1725,16 @@ class MainActivity : Activity() {
     }
 
     internal fun handleBluetoothTileClick(action: String) {
-        // Membuka panel Bluetooth tidak memerlukan izin BLUETOOTH_CONNECT.
+        // Android 10+ menyediakan panel Bluetooth ringkas; firmware TV boleh saja tidak memilikinya.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            try {
+                startActivity(Intent("android.settings.panel.action.BLUETOOTH"))
+                closePanels()
+                return
+            } catch (_: Exception) {
+                // Gunakan halaman pengaturan Bluetooth standar sebagai fallback.
+            }
+        }
         openSystemAction(action)
     }
 
