@@ -57,6 +57,9 @@ class MainActivity : Activity() {
     internal lateinit var quickBluetoothStatus: TextView
     internal lateinit var quickBluetoothTile: View
     internal lateinit var quickBatteryStatus: TextView
+    internal lateinit var quickVolumeSlider: SeekBar
+    internal lateinit var quickBrightnessSlider: SeekBar
+    internal lateinit var quickBrightnessLabel: TextView
     private val bluetoothPermissionRequest = 4103
     internal lateinit var notificationPanel: LinearLayout
     internal lateinit var notificationList: LinearLayout
@@ -195,6 +198,7 @@ class MainActivity : Activity() {
         if (::quickWifiStatus.isInitialized) updateQuickWifiStatus()
         if (::quickBluetoothStatus.isInitialized) updateQuickBluetoothStatus()
         if (::quickBatteryStatus.isInitialized) updateQuickBatteryStatus()
+        if (::quickVolumeSlider.isInitialized && ::quickBrightnessSlider.isInitialized) refreshQuickSettingsControls()
         registerSystemStatusReceiver()
         if (activePanel == 3) handler.postDelayed(notificationRefreshTask, 3_000L)
         hideBars()
@@ -1609,6 +1613,23 @@ class MainActivity : Activity() {
             battery.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) >= 0 &&
                 battery.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, -1) > 0
         } catch (_: Exception) { false }
+    }
+
+    internal fun refreshQuickSettingsControls() {
+        if (::quickVolumeSlider.isInitialized) {
+            val audioManager = getSystemService(AUDIO_SERVICE) as AudioManager
+            val maxVolume = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+            quickVolumeSlider.max = maxVolume
+            quickVolumeSlider.progress = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).coerceIn(0, maxVolume)
+        }
+        if (::quickBrightnessSlider.isInitialized && ::quickBrightnessLabel.isInitialized) {
+            val allowed = Settings.System.canWrite(this)
+            quickBrightnessSlider.isEnabled = allowed
+            quickBrightnessLabel.text = if (allowed) "Kecerahan" else "Izinkan kecerahan"
+            quickBrightnessSlider.progress = try {
+                Settings.System.getInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS, 128).coerceIn(1, 255)
+            } catch (_: Exception) { 128 }
+        }
     }
 
     internal fun updateQuickBatteryStatus() {
