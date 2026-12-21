@@ -193,7 +193,7 @@ import java.util.Locale
         quickPanel.addView(quickTiles, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
 
         // Kontrol volume langsung seperti slider pada Quick Settings Windows 11.
-        val audioManager = getSystemService(AUDIO_SERVICE) as AudioManager
+        val audioManager = getSystemService(android.content.Context.AUDIO_SERVICE) as AudioManager
         val volumeRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
