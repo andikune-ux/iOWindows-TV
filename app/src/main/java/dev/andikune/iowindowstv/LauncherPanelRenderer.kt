@@ -205,6 +205,7 @@ import java.util.Locale
                 minWidth = dp(58)
             })
             addView(SeekBar(this@buildQuickPanel).apply {
+                quickVolumeSlider = this
                 max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
                 progress = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).coerceIn(0, max)
                 contentDescription = "Atur volume media"
@@ -229,6 +230,7 @@ import java.util.Locale
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(8), dp(2), dp(8), dp(2))
             val brightnessLabel = TextView(this@buildQuickPanel).apply {
+                quickBrightnessLabel = this
                 text = if (canWriteBrightness) "Kecerahan" else "Izinkan kecerahan"
                 textSize = scaledSp(10f)
                 setTextColor(Color.WHITE)
@@ -248,6 +250,7 @@ import java.util.Locale
             }
             addView(brightnessLabel)
             addView(SeekBar(this@buildQuickPanel).apply {
+                quickBrightnessSlider = this
                 max = 255
                 progress = try {
                     Settings.System.getInt(this@buildQuickPanel.contentResolver, Settings.System.SCREEN_BRIGHTNESS, 128).coerceIn(1, 255)
