@@ -1711,6 +1711,19 @@ class MainActivity : Activity() {
         }
     }
 
+    internal fun openWifiQuickPanel(fallbackAction: String) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            try {
+                startActivity(Intent("android.settings.panel.action.WIFI"))
+                closePanels()
+                return
+            } catch (_: Exception) {
+                // Some Android TV firmware omits the compact Wi-Fi panel.
+            }
+        }
+        openSystemAction(fallbackAction)
+    }
+
     internal fun handleBluetoothTileClick(action: String) {
         // Membuka panel Bluetooth tidak memerlukan izin BLUETOOTH_CONNECT.
         openSystemAction(action)
