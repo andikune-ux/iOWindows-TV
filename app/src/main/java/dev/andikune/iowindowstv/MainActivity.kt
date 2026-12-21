@@ -45,6 +45,7 @@ import java.util.Locale
 
 class MainActivity : Activity() {
     internal lateinit var root: FrameLayout
+    private lateinit var wallpaperLayer: ImageView
     private lateinit var appGrid: GridLayout
     private lateinit var desktopWidgets: FrameLayout
     internal lateinit var startPanel: LinearLayout
@@ -254,8 +255,15 @@ class MainActivity : Activity() {
     private fun buildHome() {
         root = FrameLayout(this).apply {
             isFocusableInTouchMode = true
-            background = wallpaperBackground()
+            background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
         }
+        wallpaperLayer = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            setImageDrawable(wallpaperBackground())
+            isFocusable = false
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        root.addView(wallpaperLayer, FrameLayout.LayoutParams(-1, -1))
         // Desktop Windows: pintasan tersusun di sisi kiri, tanpa header aplikasi.
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1168,7 +1176,7 @@ class MainActivity : Activity() {
                     wallpaper = which
                     customWallpaperUri = null
                     prefs.edit().putInt("wallpaper", which).remove("custom_wallpaper_uri").apply()
-                    root.background = wallpaperBackground()
+                    wallpaperLayer.setImageDrawable(wallpaperBackground())
                     dialog.dismiss()
                 }
             }.setNegativeButton("Batal", null).show()
@@ -1210,7 +1218,7 @@ class MainActivity : Activity() {
     private fun applyCustomWallpaper() {
         val uri = customWallpaperUri ?: return
         try {
-            root.background = WallpaperAssetLoader.loadCustom(this, uri)
+            wallpaperLayer.setImageDrawable(WallpaperAssetLoader.loadCustom(this, uri))
         } catch (_: Exception) {
             customWallpaperUri = null
             prefs.edit().remove("custom_wallpaper_uri").apply()
@@ -1805,6 +1813,21 @@ class MainActivity : Activity() {
 
     // Acrylic-inspired panel surface: translucent layered graphite with a soft edge highlight.
     // True background blur is firmware/window dependent; this fallback remains compatible with Android 6+.
+    @TargetApi(Build.VERSION_CODES.S)
+    internal fun updateAcrylicBackdropBlur(enabled: Boolean) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !::root.isInitialized) return
+        val effect = if (enabled) {
+            android.graphics.RenderEffect.createBlurEffect(
+                dp(18).toFloat(), dp(18).toFloat(), android.graphics.Shader.TileMode.CLAMP
+            )
+        } else null
+        for (index in 0 until root.childCount) {
+            val child = root.getChildAt(index)
+            if (child === startPanel || child === quickPanel || child === notificationPanel) continue
+            child.setRenderEffect(effect)
+        }
+    }
+
     internal fun panelSurface(color: Int, radius: Int) = GradientDrawable(
         GradientDrawable.Orientation.TOP_BOTTOM,
         intArrayOf(
