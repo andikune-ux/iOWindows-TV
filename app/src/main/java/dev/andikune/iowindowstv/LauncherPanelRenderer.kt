@@ -575,6 +575,7 @@ import java.util.Locale
             panel.translationY = 0f
         }
         activePanel = LauncherPanelState.toggle(activePanel, which)
+        updateAcrylicBackdropBlur(activePanel != LauncherPanelState.CLOSED)
         startPanel.visibility = if (LauncherPanelState.isVisible(LauncherPanelState.START, activePanel)) View.VISIBLE else View.GONE
         quickPanel.visibility = if (LauncherPanelState.isVisible(LauncherPanelState.QUICK_SETTINGS, activePanel)) View.VISIBLE else View.GONE
         notificationPanel.visibility = if (LauncherPanelState.isVisible(LauncherPanelState.NOTIFICATIONS, activePanel)) View.VISIBLE else View.GONE
@@ -627,6 +628,7 @@ import java.util.Locale
             if (isNotificationPanelReady() && notificationPanel.visibility == View.VISIBLE) notificationPanel else null
         )
         if (visiblePanels.isEmpty()) {
+            updateAcrylicBackdropBlur(false)
             root.requestFocus()
             return
         }
@@ -642,7 +644,10 @@ import java.util.Locale
                     panel.visibility = View.GONE
                     panel.alpha = 1f
                     panel.translationY = 0f
-                    if (activePanel == 0 && visiblePanels.all { it.visibility != View.VISIBLE }) root.requestFocus()
+                    if (activePanel == 0 && visiblePanels.all { it.visibility != View.VISIBLE }) {
+                        updateAcrylicBackdropBlur(false)
+                        root.requestFocus()
+                    }
                 }
                 .start()
         }
