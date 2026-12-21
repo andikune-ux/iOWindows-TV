@@ -1725,6 +1725,8 @@ class MainActivity : Activity() {
     }
 
     internal fun handleBluetoothTileClick(action: String) {
+        // Minta izin baca status pada Android 12+ agar indikator aktif/nonaktif akurat.
+        ensureBluetoothPermission()
         // Android 10+ menyediakan panel Bluetooth ringkas; firmware TV boleh saja tidak memilikinya.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             try {
